@@ -28,6 +28,18 @@ pub fn open_document(session: &mut Session, path: &str, text: String) -> Result<
         return Err(error);
     }
 
+    // A document-scoped request's `ensure_open` can announce this path from disk before the editor's
+    // own `lsp_open_document` arrives with the buffer text. A second `didOpen` resets the server
+    // mid-request and clangd cancels the in-flight `documentSymbol` with `-32801` (ContentModified).
+    // Reuse the open document when the text already matches, and bring a diverged one up to date with
+    // a `didChange` rather than a fresh `didOpen`.
+    if let Some(version) = session.documents.get(path).copied() {
+        if session.document_texts.get(path).map(String::as_str) == Some(text.as_str()) {
+            return Ok(version);
+        }
+        return change_document(session, path, text);
+    }
+
     let version = 1;
     store_document(session, path, version, &text);
     let message = notification(
@@ -106,6 +118,9 @@ pub fn change_document(session: &mut Session, path: &str, text: String) -> Resul
     store_document(session, path, version, &text);
     let message = change_message(path, version, &old_text, &text);
     send(session, "textDocument/didChange", &message)?;
+    // A symbol answer cancelled by the previous document state may now be re-asked with this
+    // version. The wake is here, in the change itself, so no command has to remember to call back.
+    session.wake_deferred_symbol(path);
     Ok(version)
 }
 

@@ -81,6 +81,7 @@ pub mod tests_group_6 {
             documents: HashMap::new(),
             document_ends: HashMap::new(),
             document_texts: HashMap::new(),
+            deferred_symbols: HashMap::new(),
             next_request_id: FIRST_REQUEST_ID,
             pending: HashMap::new(),
             next_call_hierarchy_id: 1,

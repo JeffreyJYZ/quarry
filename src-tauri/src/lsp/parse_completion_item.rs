@@ -155,11 +155,28 @@ pub async fn lsp_symbols(
 ) -> Result<Vec<Symbol>, String> {
     let session = session_for(&state, &root)?;
     ensure_open_for(&session, &path)?;
-    let result = send_request(
-        &session,
-        "textDocument/documentSymbol",
-        json!({ "textDocument": { "uri": path_to_uri(&path) } }),
-    )
-    .await?;
+    let params = json!({ "textDocument": { "uri": path_to_uri(&path) } });
+    let outcome = send_request(&session, "textDocument/documentSymbol", params.clone()).await;
+    let result = match outcome {
+        Ok(result) => result,
+        Err(error) if is_content_modified(&error) => {
+            // The buffer moved after the request went out. Wait for its next `didChange`, then ask
+            // once more with the version that change sent. No immediate retry: that loses the same
+            // race. A second consumer has no waiter of its own; the first one's re-issue covers it.
+            let Some(ready) = lock(&session).defer_symbol(&path) else {
+                return Err(error);
+            };
+            let changed = tokio::time::timeout(SYMBOL_DEFER_BOUND, ready)
+                .await
+                .map(|signal| signal.is_ok())
+                .unwrap_or(false);
+            lock(&session).clear_deferred_symbol(&path);
+            if !changed {
+                return Err(error);
+            }
+            send_request(&session, "textDocument/documentSymbol", params).await?
+        }
+        Err(error) => return Err(error),
+    };
     Ok(parse_symbols(&result))
 }
