@@ -34,6 +34,9 @@ const MAIN: Loaded = {
 beforeEach(() => {
 	setLspContext(null, new Set());
 	loads.length = 0;
+	handler = async () => {
+		throw new Error("language server refused the request");
+	};
 });
 
 afterEach(() => {
@@ -85,5 +88,28 @@ describe("a breadcrumb whose symbol read fails", () => {
 
 		await waitFor(() => expect(view.getByText("main")).toBeTruthy());
 		expect(loads.length).toBe(2);
+	});
+
+	test("-32801 ContentModified leaves the breadcrumb quiet and the symbol row out", async () => {
+		handler = async () => {
+			throw new Error(
+				'clangd rejected textDocument/documentSymbol: {"code":-32801,"message":"Request cancelled because the document was modified"}',
+			);
+		};
+		setLspContext("/p", new Set(["clangd"]));
+		const view = render(
+			<Breadcrumb
+				root="/p"
+				activePath="/p/src/main.cpp"
+				cursor={{ line: 3, character: 2 }}
+				onNavigate={() => {}}
+			/>,
+		);
+
+		await waitFor(() => expect(loads.length).toBe(1));
+		await act(async () => {});
+		expect(view.container.querySelector(".breadcrumb-error")).toBeNull();
+		expect(view.container.querySelectorAll(".breadcrumb-symbol").length).toBe(0);
+		expect(view.getByText("main.cpp")).toBeTruthy();
 	});
 });

@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { symbolFailureNotice } from "@/lib/lsp/errors";
 import type { StructureSource } from "@/lib/outline/structure";
-import { lspErrorMessage } from "@/lib/lsp/paths";
 import type { DocumentSymbol as LspSymbol } from "@/lib/project/api";
 import { lspSymbols } from "@/lib/project/api";
-import { describeError } from "@/lib/project/errors";
 
 /** How the popup reaches a file's symbols; a test replaces it with its own source. */
 export type StructureLoad = (session: string, path: string) => Promise<LspSymbol[]>;
@@ -52,7 +51,7 @@ export function useStructureSymbols(
 			},
 			(failure: unknown) => {
 				if (seqRef.current !== seq) return;
-				setError(lspErrorMessage(describeError(failure)));
+				setError(symbolFailureNotice(failure));
 				setLoading(false);
 			},
 		);
