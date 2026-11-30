@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { isMissingSessionError } from "@/lib/lsp/errors";
+import {
+	classifySymbolFailure,
+	isMissingSessionError,
+	symbolFailureNotice,
+} from "@/lib/lsp/errors";
 
 describe("isMissingSessionError", () => {
 	test("the error a restart produces is not worth reporting", () => {
@@ -18,5 +22,38 @@ describe("isMissingSessionError", () => {
 
 	test("a non-error value does not throw and is not swallowed", () => {
 		expect(isMissingSessionError("something else")).toBe(false);
+	});
+});
+
+describe("classifySymbolFailure", () => {
+	test("-32801 ContentModified is retryable, never wording", () => {
+		const failure =
+			'clangd rejected textDocument/documentSymbol: {"code":-32801,"message":"Request cancelled because the document was modified"}';
+		expect(classifySymbolFailure(failure)).toBe("retryable");
+		expect(symbolFailureNotice(failure, "symbols unavailable: ")).toBeNull();
+	});
+
+	test("the ContentModified name alone is retryable", () => {
+		expect(classifySymbolFailure("ContentModified")).toBe("retryable");
+	});
+
+	test("a cancelled request is silent, not a message", () => {
+		expect(classifySymbolFailure('{"code":-32800,"message":"Request cancelled"}')).toBe(
+			"silent",
+		);
+		expect(symbolFailureNotice(new Error("request cancelled"))).toBeNull();
+	});
+
+	test("a torn-down session is silent", () => {
+		expect(classifySymbolFailure(new Error("no language server session for clangd::/p"))).toBe(
+			"silent",
+		);
+	});
+
+	test("a real failure is shown with its own wording", () => {
+		expect(classifySymbolFailure(new Error("clangd exited with status 1"))).toBe("show");
+		expect(
+			symbolFailureNotice(new Error("clangd exited with status 1"), "symbols unavailable: "),
+		).toBe("symbols unavailable: clangd exited with status 1");
 	});
 });

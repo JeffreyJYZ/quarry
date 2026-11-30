@@ -108,6 +108,21 @@ describe("the File Structure popup", () => {
 		expect(onClose).toHaveBeenCalledTimes(1);
 	});
 
+	test("-32801 ContentModified shows the normal empty state, not an error", async () => {
+		const load = async () => {
+			throw new Error(
+				'clangd rejected textDocument/documentSymbol: {"code":-32801,"message":"Request cancelled because the document was modified"}',
+			);
+		};
+		const view = render(<StructurePalette {...base({ load })} />);
+		await waitFor(() =>
+			expect(view.getByRole("status").textContent).toBe(
+				"The language server returned no symbols for this file.",
+			),
+		);
+		expect(view.getByRole("status").className).not.toContain("error");
+	});
+
 	test("a reply for the previous file is dropped instead of shown", async () => {
 		const pending: ((value: LspSymbol[]) => void)[] = [];
 		const load = () =>
