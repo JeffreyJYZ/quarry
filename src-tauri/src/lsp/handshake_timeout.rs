@@ -68,6 +68,9 @@ pub struct Session {
     pub(crate) document_ends: HashMap<String, Position>,
     /// Last text sent for each open document, used to compute incremental changes.
     pub(crate) document_texts: HashMap<String, String>,
+    /// Symbol answers cancelled by a document change, one waiter per path. The next `didChange`
+    /// wakes the waiter for exactly one re-issue.
+    pub(crate) deferred_symbols: HashMap<String, oneshot::Sender<()>>,
     /// The next request id to hand out. Monotonic, so a late answer can never be mistaken for a
     /// newer request's answer.
     pub(crate) next_request_id: i64,

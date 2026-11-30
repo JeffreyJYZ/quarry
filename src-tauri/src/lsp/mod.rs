@@ -56,6 +56,9 @@ pub use incremental_sync::*;
 mod document_sync;
 pub use document_sync::*;
 
+mod symbol_retry;
+pub use symbol_retry::*;
+
 mod document_sync_tests;
 pub use document_sync_tests::*;
 

@@ -77,6 +77,31 @@ pub mod tests_ensure_open {
         );
     }
 
+    /// A request's `ensure_open` can announce the path from disk before the editor's own
+    /// `lsp_open_document` arrives with the same text. A second `didOpen` resets the server
+    /// mid-request and clangd cancels the in-flight `documentSymbol` with `-32801`. The already
+    /// open document is reused when the text matches, so only one `didOpen` goes out.
+    #[test]
+    fn opening_an_already_synced_document_sends_no_second_did_open() {
+        let text = "fn main() {}\n";
+        let path = file_holding("already.rs", text);
+        let session = session_on_cat();
+        let mut guard = lock(&session);
+        let frames = guard.pipe.take_frames();
+
+        open_document(&mut guard, &path, text.to_string()).expect("the first open");
+        let first: Vec<String> = sent_before(&mut guard, &frames)
+            .iter()
+            .map(method)
+            .collect();
+        assert_eq!(first, vec!["textDocument/didOpen"]);
+
+        let version = open_document(&mut guard, &path, text.to_string()).expect("the redo");
+        assert_eq!(version, 1, "the original version is kept");
+        let again = sent_before(&mut guard, &frames);
+        assert!(again.is_empty(), "nothing is sent again: {again:?}");
+    }
+
     /// A path that cannot be read names itself, so the user sees the file rather than a server
     /// refusal about a document they believe is open.
     #[test]
