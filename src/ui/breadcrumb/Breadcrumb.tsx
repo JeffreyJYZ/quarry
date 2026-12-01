@@ -1,7 +1,7 @@
 import { BREADCRUMB_TAIL, BREADCRUMB_VISIBLE } from "@/lib/consts/breadcrumb";
 import { useEffect, useRef, useState } from "react";
 import { type DocumentSymbol as LspSymbol, lspSymbols } from "@/lib/project/api";
-import { symbolFailureNotice } from "@/lib/lsp/errors";
+import { classifySymbolFailure, symbolFailureNotice } from "@/lib/lsp/errors";
 import { servedByRunningServer, sessionId } from "@/lib/lsp/served";
 import { useRunningSessions } from "@/lib/lsp/useLspContext";
 
@@ -19,6 +19,9 @@ export type BreadcrumbProps = {
 export default function Breadcrumb({ root, activePath, cursor, onNavigate }: BreadcrumbProps) {
 	const [symbols, setSymbols] = useState<LspSymbol[]>([]);
 	const [symbolError, setSymbolError] = useState<string | null>(null);
+	// A retried ask is not an empty file: the chain is quiet, but the breadcrumb says which of the
+	// two happened, because "no symbols" and "no answer yet" need different responses.
+	const [symbolPending, setSymbolPending] = useState(false);
 	const [copyError, setCopyError] = useState<string | null>(null);
 	const cacheRef = useRef<Map<string, LspSymbol[]>>(new Map());
 	const seqRef = useRef(0);
@@ -54,6 +57,7 @@ export default function Breadcrumb({ root, activePath, cursor, onNavigate }: Bre
 			// running set is a dependency, so the chain arrives when that server starts.
 			setSymbols([]);
 			setSymbolError(null);
+			setSymbolPending(false);
 			return;
 		}
 		const sid = sessionId(kind, root);
@@ -64,12 +68,14 @@ export default function Breadcrumb({ root, activePath, cursor, onNavigate }: Bre
 				cacheRef.current.set(activePath, result);
 				setSymbols(result);
 				setSymbolError(null);
+				setSymbolPending(false);
 			} catch (error) {
 				if (seqRef.current !== seq) return;
 				// A failed attempt is never cached, and a session a restart just tore down is not a
 				// failure: both leave the breadcrumb quiet so the next running-set change retries.
 				setSymbols([]);
 				setSymbolError(symbolFailureNotice(error, "symbols unavailable: "));
+				setSymbolPending(classifySymbolFailure(error) === "retryable");
 			}
 		})();
 	}, [root, activePath, running]);
@@ -148,6 +154,9 @@ export default function Breadcrumb({ root, activePath, cursor, onNavigate }: Bre
 				</button>
 			) : null}
 			{symbolError !== null ? <span className="breadcrumb-error">{symbolError}</span> : null}
+			{symbolError === null && symbolPending ? (
+				<span className="breadcrumb-note">symbols pending…</span>
+			) : null}
 			{copyError !== null ? <span className="breadcrumb-error">{copyError}</span> : null}
 		</nav>
 	);

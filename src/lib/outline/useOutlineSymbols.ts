@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { symbolFailureNotice } from "@/lib/lsp/errors";
+import { classifySymbolFailure, symbolFailureNotice } from "@/lib/lsp/errors";
 import { isInsideRoot } from "@/lib/lsp/paths";
 import { type ServerKind, servedByRunningServer, sessionId } from "@/lib/lsp/served";
 import { type DocumentSymbol as LspSymbol, lspSymbols } from "@/lib/project/api";
@@ -14,6 +14,8 @@ export type OutlineSymbols = {
 	loading: boolean;
 	error: string | null;
 	noServer: boolean;
+	/** A request that failed the way the UI stays quiet about: asked again, not yet answered. */
+	unanswered: boolean;
 };
 
 /**
@@ -33,6 +35,7 @@ export function useOutlineSymbols(
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [noServer, setNoServer] = useState(false);
+	const [unanswered, setUnanswered] = useState(false);
 	const seqRef = useRef(0);
 
 	useEffect(() => {
@@ -43,6 +46,7 @@ export function useOutlineSymbols(
 			setLoading(false);
 			setError(null);
 			setNoServer(false);
+			setUnanswered(false);
 			return;
 		}
 		const kind = servedByRunningServer(activePath, running);
@@ -52,27 +56,32 @@ export function useOutlineSymbols(
 			setLoading(false);
 			setError(null);
 			setNoServer(true);
+			setUnanswered(false);
 			return;
 		}
 		const sid = sessionId(kind, root);
 		setLoading(true);
 		setError(null);
 		setNoServer(false);
+		setUnanswered(false);
 		const timer = window.setTimeout(() => {
 			void lspSymbols(sid, activePath).then(
 				(result) => {
 					if (seqRef.current !== seq) return;
 					setSymbols(result);
+					setUnanswered(false);
 					setLoading(false);
 				},
 				(failure: unknown) => {
 					if (seqRef.current !== seq) return;
-					// A restart can tear the session down between the check and the request: stay
-					// quiet and let the next running-set change ask again. A real failure still shows.
-					const notice = symbolFailureNotice(failure);
+					// Three outcomes, three lines: a failure the notice rules swallow is still not
+					// an empty answer. `retryable` means the server is still catching up, `silent`
+					// means the session went away; only `show` has text of its own.
+					const kindOfFailure = classifySymbolFailure(failure);
 					setSymbols(NONE);
-					setError(notice);
-					setNoServer(notice === null);
+					setUnanswered(kindOfFailure === "retryable");
+					setNoServer(kindOfFailure === "silent");
+					setError(kindOfFailure === "show" ? symbolFailureNotice(failure) : null);
 					setLoading(false);
 				},
 			);
@@ -82,5 +91,5 @@ export function useOutlineSymbols(
 		};
 	}, [root, activePath, running]);
 
-	return { symbols, loading, error, noServer };
+	return { symbols, loading, error, noServer, unanswered };
 }

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
+import { NO_ANSWER, NO_SYMBOLS } from "@/lib/outline/structure";
 import type { DocumentSymbol as LspSymbol } from "@/lib/project/api";
 import { act, cleanup, fireEvent, render, waitFor } from "@/test/render";
 import StructurePalette from "@/ui/structure/StructurePalette";
@@ -108,18 +109,17 @@ describe("the File Structure popup", () => {
 		expect(onClose).toHaveBeenCalledTimes(1);
 	});
 
-	test("-32801 ContentModified shows the normal empty state, not an error", async () => {
+	test("-32801 ContentModified says the server has not answered, not that it is empty", async () => {
 		const load = async () => {
 			throw new Error(
 				'clangd rejected textDocument/documentSymbol: {"code":-32801,"message":"Request cancelled because the document was modified"}',
 			);
 		};
 		const view = render(<StructurePalette {...base({ load })} />);
-		await waitFor(() =>
-			expect(view.getByRole("status").textContent).toBe(
-				"The language server returned no symbols for this file.",
-			),
-		);
+		await waitFor(() => expect(view.getByRole("status").textContent).toBe(NO_ANSWER));
+		// The old assertion pinned the defect: a retried ask is not an empty answer, and saying it
+		// was is what made "No symbols." look like the server's verdict for three releases.
+		expect(view.getByRole("status").textContent).not.toBe(NO_SYMBOLS);
 		expect(view.getByRole("status").className).not.toContain("error");
 	});
 

@@ -134,4 +134,27 @@ describe("a breadcrumb whose symbol read fails", () => {
 		expect(view.getByText(/still preparing/).textContent).toContain("no symbols yet");
 		expect(view.getByText("main.cpp")).toBeTruthy();
 	});
+
+	// The state that used to be indistinguishable from both of those: the ask was retried, so
+	// nothing has failed and nothing has been answered. The breadcrumb stays quiet but says so,
+	// instead of looking like a file with no symbols in it.
+	test("a retried ask reads as pending, not as an empty file", async () => {
+		handler = async () => {
+			throw new Error(
+				'clangd rejected textDocument/documentSymbol: {"code":-32801,"message":"Request cancelled because the document was modified"}',
+			);
+		};
+		setLspContext("/p", new Set(["clangd"]));
+		const view = render(
+			<Breadcrumb
+				root="/p"
+				activePath="/p/src/main.cpp"
+				cursor={{ line: 1, character: 0 }}
+				onNavigate={() => {}}
+			/>,
+		);
+
+		await waitFor(() => expect(view.getByText("symbols pending…")).toBeTruthy());
+		expect(view.container.querySelector(".breadcrumb-error")).toBeNull();
+	});
 });

@@ -33,3 +33,21 @@ pub(crate) fn write(level: Level, target: &str, message: &str) {
 pub fn log_path() -> PathBuf {
     paths::log_file()
 }
+
+#[cfg(test)]
+static TEST_LOG: OnceLock<PathBuf> = OnceLock::new();
+
+/// Point the process sink at a scratch file so a test can read back what a breadcrumb wrote.
+///
+/// The sink is process-wide and set once, so every caller gets the first path that won — two tests
+/// installing different files would read each other's silence. Unit tests never run [`install`], so
+/// the first call here is always the one that opens.
+#[cfg(test)]
+pub(crate) fn install_at(path: PathBuf) -> PathBuf {
+    TEST_LOG
+        .get_or_init(|| {
+            let _ = SINK.set(Sink::new(path.clone()));
+            path
+        })
+        .clone()
+}

@@ -22,6 +22,8 @@ mod sink;
 mod stamp;
 
 #[cfg(test)]
+mod tests_breadcrumbs;
+#[cfg(test)]
 mod tests_format;
 #[cfg(test)]
 mod tests_panic;
