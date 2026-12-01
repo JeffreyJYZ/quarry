@@ -18,6 +18,8 @@ function snapshot(root: string, file: string): SessionSnapshot {
 		activePath: file,
 		railCollapsed: false,
 		gitOpen: false,
+		terminalOpen: false,
+		disasmOpen: false,
 		panelOpen: null,
 		dockTab: "problems",
 		runConfigurations: [],
@@ -30,8 +32,13 @@ function snapshot(root: string, file: string): SessionSnapshot {
 
 describe("the persisted window set", () => {
 	test("two windows with different projects persist as two distinct entries", () => {
-		const first = windowSessionFrom(snapshot("/p/one", "/p/one/a.cpp"), "main", null);
-		const second = windowSessionFrom(snapshot("/p/two", "/p/two/b.cpp"), "window-2", null);
+		const first = windowSessionFrom(snapshot("/p/one", "/p/one/a.cpp"), "main", "/p/one", null);
+		const second = windowSessionFrom(
+			snapshot("/p/two", "/p/two/b.cpp"),
+			"window-2",
+			"/p/two",
+			null,
+		);
 		const set: WindowSession[] = [first, second];
 
 		expect(set.map((entry) => entry.label)).toEqual(["main", "window-2"]);

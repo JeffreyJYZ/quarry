@@ -1,6 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { FileBuffer } from "@/lib/project/buffer";
-import type { WindowSession } from "@/lib/project/api";
+import type { ProjectInfo, WindowSession } from "@/lib/project/api";
 
 mock.module("@/lib/project/api", () => ({
 	readTextFile: async (path: string) => ({ text: `text of ${path}`, encoding: "utf8" as const }),
@@ -20,6 +20,8 @@ function session(overrides: Partial<WindowSession> = {}): WindowSession {
 		activeFile: "/p/a.cpp",
 		railCollapsed: false,
 		gitOpen: false,
+		terminalOpen: false,
+		disasmOpen: false,
 		dockExpanded: null,
 		dockTab: "problems",
 		geometry: null,
@@ -36,7 +38,7 @@ function handlers() {
 		projects,
 		active,
 		api: {
-			onProject: (project: { root: string }) => projects.push(project.root),
+			onProject: (project: ProjectInfo) => projects.push(project.root),
 			onBuffers: (updater: (current: FileBuffer[]) => FileBuffer[]) => {
 				buffers.splice(0, buffers.length, ...updater(buffers));
 			},
@@ -46,42 +48,45 @@ function handlers() {
 }
 
 describe("restoreWindow", () => {
-	test("a window whose project was deleted opens without it and says why", async () => {
-		const handlersForWindow = handlers();
-		const notices = await restoreWindow(
+	test("a window whose project was deleted opens without it, says why, and keeps the root", async () => {
+		const forWindow = handlers();
+		const result = await restoreWindow(
 			session({ root: "/p/gone", openFiles: ["/p/gone/a.cpp"] }),
-			handlersForWindow.api,
+			forWindow.api,
 			() => false,
 		);
 
-		expect(handlersForWindow.projects).toEqual([]);
-		expect(handlersForWindow.buffers).toEqual([]);
-		expect(notices).toHaveLength(1);
-		expect(notices[0]).toContain("/p/gone");
-		expect(notices[0]).toContain("directory does not exist");
+		expect(forWindow.projects).toEqual([]);
+		expect(forWindow.buffers).toEqual([]);
+		expect(result.notices).toHaveLength(1);
+		expect(result.notices[0]).toContain("/p/gone");
+		expect(result.notices[0]).toContain("directory does not exist");
+		expect(result.failedRoot).toBe("/p/gone");
 	});
 
 	test("a live project restores its tabs and the active one", async () => {
-		const handlersForWindow = handlers();
-		const notices = await restoreWindow(session(), handlersForWindow.api, () => false);
+		const forWindow = handlers();
+		const result = await restoreWindow(session(), forWindow.api, () => false);
 
-		expect(handlersForWindow.projects).toEqual(["/p"]);
-		expect(handlersForWindow.buffers.map((buffer) => buffer.path)).toEqual(["/p/a.cpp"]);
+		expect(forWindow.projects).toEqual(["/p"]);
+		expect(forWindow.buffers.map((buffer) => buffer.path)).toEqual(["/p/a.cpp"]);
 		// Clearing first, then the restored tab: the shell must not keep the previous window's tabs.
-		expect(handlersForWindow.active).toEqual([null, "/p/a.cpp"]);
-		expect(notices).toEqual([]);
+		expect(forWindow.active).toEqual([null, "/p/a.cpp"]);
+		expect(result.notices).toEqual([]);
+		expect(result.failedRoot).toBeNull();
 	});
 
 	test("a window with no project restores nothing and stays quiet", async () => {
-		const handlersForWindow = handlers();
-		const notices = await restoreWindow(
+		const forWindow = handlers();
+		const result = await restoreWindow(
 			session({ root: null, openFiles: [], activeFile: null }),
-			handlersForWindow.api,
+			forWindow.api,
 			() => false,
 		);
 
-		expect(handlersForWindow.projects).toEqual([]);
-		expect(notices).toEqual([]);
+		expect(forWindow.projects).toEqual([]);
+		expect(result.notices).toEqual([]);
+		expect(result.failedRoot).toBeNull();
 	});
 });
 
@@ -90,18 +95,11 @@ describe("two windows restoring together", () => {
 	test("each entry opens its own project and its own tab", async () => {
 		const first = handlers();
 		const second = handlers();
-		const set = [
-			session({ label: "main", root: "/p/one", openFiles: ["/p/one/a.cpp"] }),
-			session({
-				label: "window-2",
-				root: "/p/two",
-				openFiles: ["/p/two/b.cpp"],
-				activeFile: "/p/two/b.cpp",
-			}),
-		];
+		const one = session({ label: "main", root: "/p/one", openFiles: ["/p/one/a.cpp"] });
+		const two = session({ label: "window-2", root: "/p/two", openFiles: ["/p/two/b.cpp"] });
 
-		await restoreWindow(set[0]!, first.api, () => false);
-		await restoreWindow(set[1]!, second.api, () => false);
+		await restoreWindow(one, first.api, () => false);
+		await restoreWindow(two, second.api, () => false);
 
 		expect(first.projects).toEqual(["/p/one"]);
 		expect(second.projects).toEqual(["/p/two"]);

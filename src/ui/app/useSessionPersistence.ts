@@ -27,6 +27,8 @@ export type SessionSetters = {
 	onPreferences: (value: Settings["preferences"]) => void;
 	onRailCollapsed: (value: boolean) => void;
 	onGitOpen: (value: boolean) => void;
+	onTerminalOpen: (value: boolean) => void;
+	onDisasmOpen: (value: boolean) => void;
 	onPanelOpen: (value: boolean | null) => void;
 	onRecentRoots: (value: string[]) => void;
 	onRecentFiles: (value: string[]) => void;
@@ -56,6 +58,8 @@ export function useSessionPersistence(options: {
 	const restoredRef = useRef(false);
 	const preserved = useRef<Record<string, unknown>>({});
 	const label = useRef(currentWindowLabel());
+	/** The root a restore failed on, so its record is kept rather than erased by the next save. */
+	const failedRoot = useRef<string | null>(null);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the setters are stable dispatch functions
 	useEffect(() => {
@@ -67,7 +71,7 @@ export function useSessionPersistence(options: {
 				if (cancelled) return;
 				const session = await readWindowSession(label.current);
 				if (cancelled) return;
-				await restoreThisWindow(session, setters, isCancelled);
+				failedRoot.current = await restoreThisWindow(session, setters, isCancelled);
 			} catch (error) {
 				if (!cancelled) setters.onNotice(describeError(error));
 			} finally {
@@ -83,12 +87,15 @@ export function useSessionPersistence(options: {
 		if (!restoredRef.current) return;
 		const snapshot = snapshotRef.current;
 		if (snapshot === null) return;
+		// A project that would not open is not an empty project: rewriting its root as null would
+		// delete the record the user needs when the folder comes back.
+		const root = rootForWrite(snapshot, failedRoot.current);
 		void (async () => {
 			const geometry = await currentGeometry();
 			// The user-wide save and this window's entry are independent, so one failing must not
 			// stop the other from landing.
 			await Promise.allSettled([
-				writeWindowSession(windowSessionFrom(snapshot, label.current, geometry)),
+				writeWindowSession(windowSessionFrom(snapshot, label.current, root, geometry)),
 				writeUserWide(preserved.current, snapshot),
 			]);
 		})();
@@ -134,13 +141,15 @@ async function restoreThisWindow(
 	session: WindowSession | null,
 	setters: SessionSetters,
 	isCancelled: () => boolean,
-): Promise<void> {
-	if (session === null) return;
+): Promise<string | null> {
+	if (session === null) return null;
 	setters.onRailCollapsed(session.railCollapsed);
 	setters.onGitOpen(session.gitOpen);
+	setters.onTerminalOpen(session.terminalOpen);
+	setters.onDisasmOpen(session.disasmOpen);
 	setters.onPanelOpen(session.dockExpanded);
 	setters.onDockTab(isDockTab(session.dockTab) ? session.dockTab : "problems");
-	const notices = await restoreWindow(
+	const result = await restoreWindow(
 		session,
 		{
 			onProject: setters.onProject,
@@ -149,5 +158,16 @@ async function restoreThisWindow(
 		},
 		isCancelled,
 	);
-	for (const notice of notices) setters.onNotice(notice);
+	for (const notice of result.notices) setters.onNotice(notice);
+	return result.failedRoot;
+}
+
+/**
+ * The root a write should record when the project itself never opened.
+ *
+ * `null` for a window that genuinely had no project, and the failed root otherwise, so the entry
+ * keeps it until the folder comes back rather than being erased by the ordinary save.
+ */
+function rootForWrite(snapshot: SessionSnapshot, failedRoot: string | null): string | null {
+	return snapshot.project?.root ?? failedRoot;
 }

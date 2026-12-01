@@ -14,9 +14,8 @@ fn two_window_file(label: &str) -> std::path::PathBuf {
 mod tests_group {
     use super::*;
     use crate::settings::{
-        drop_session, lands_on_a_monitor, legacy_session, mirror_legacy, read_settings_at,
-        session_for, sessions_from, upsert_session, write_atomic, Settings, WindowGeometry,
-        WindowSession,
+        Settings, WindowGeometry, WindowSession, drop_session, legacy_session, mirror_legacy,
+        read_settings_at, session_for, sessions_from, upsert_session, write_atomic,
     };
 
     fn geometry(x: f64, y: f64, width: f64, height: f64) -> WindowGeometry {
@@ -117,10 +116,21 @@ mod tests_group {
         let replaced = upsert_session(&mut settings, window("main", "/p/new", "/p/new/c.rs"));
 
         assert!(replaced, "the entry exists, so this is a replacement");
-        assert_eq!(settings.windows.len(), 2, "adding a window is not replacing all");
-        assert_eq!(session_for(&settings, "main").and_then(|s| s.root).as_deref(), Some("/p/new"));
         assert_eq!(
-            session_for(&settings, "window-2").and_then(|s| s.root).as_deref(),
+            settings.windows.len(),
+            2,
+            "adding a window is not replacing all"
+        );
+        assert_eq!(
+            session_for(&settings, "main")
+                .and_then(|s| s.root)
+                .as_deref(),
+            Some("/p/new")
+        );
+        assert_eq!(
+            session_for(&settings, "window-2")
+                .and_then(|s| s.root)
+                .as_deref(),
             Some("/p/two")
         );
     }
@@ -143,36 +153,36 @@ mod tests_group {
         let mut settings = Settings::default();
         upsert_session(&mut settings, window("main", "/p/one", "/p/one/a.rs"));
         // A hand-edited file can name two windows the same; neither may be lost on read.
-        settings.windows.push(window("main", "/p/two", "/p/two/b.rs"));
+        settings
+            .windows
+            .push(window("main", "/p/two", "/p/two/b.rs"));
 
         let sessions = sessions_from(&settings);
 
         assert_eq!(sessions.len(), 2);
         assert_ne!(sessions[0].label, sessions[1].label);
-        assert_eq!(sessions[1].label, "window-2", "the free label is the next one");
-    }
-
-    #[test]
-    fn an_unmapped_window_restores_no_rectangle() {
-        assert!(geometry(0.0, 0.0, 0.0, 0.0).restored().is_none());
         assert_eq!(
-            geometry(5.0, 6.0, 1200.0, 800.0).restored(),
-            Some((5.0, 6.0, 1200.0, 800.0))
+            sessions[1].label, "window-2",
+            "the free label is the next one"
         );
     }
 
     #[test]
-    fn a_rectangle_that_lost_its_monitor_is_not_restored() {
-        let monitors = [(0.0, 0.0, 1920.0, 1080.0)];
-        let on_screen = geometry(100.0, 100.0, 1200.0, 800.0);
-        // Where a display used to be, which is exactly what an unplugged monitor leaves behind.
-        let off_screen = geometry(2400.0, 100.0, 1200.0, 800.0);
+    fn a_set_whose_main_was_closed_still_fills_the_main_window() {
+        // The conf builds `main` on every launch, so an entry that takes its place keeps the number
+        // of windows right; otherwise a set of two would open two extra windows beside `main`.
+        let mut settings = Settings::default();
+        upsert_session(&mut settings, window("window-2", "/p/one", "/p/one/a.rs"));
+        upsert_session(&mut settings, window("window-3", "/p/two", "/p/two/b.rs"));
 
-        assert!(lands_on_a_monitor(&on_screen, &monitors));
-        assert!(
-            !lands_on_a_monitor(&off_screen, &monitors),
-            "a window on a monitor that is gone must fall back to the platform"
+        let sessions = sessions_from(&settings);
+
+        assert_eq!(sessions.len(), 2);
+        assert_eq!(
+            sessions[0].label, "main",
+            "the conf's window adopts the first entry"
         );
+        assert_eq!(sessions[1].label, "window-3");
     }
 
     #[test]

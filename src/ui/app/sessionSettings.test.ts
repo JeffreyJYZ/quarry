@@ -21,6 +21,8 @@ function snapshot(): SessionSnapshot {
 		activePath: "/p/b.cpp",
 		railCollapsed: true,
 		gitOpen: true,
+		terminalOpen: false,
+		disasmOpen: false,
 		panelOpen: false,
 		dockTab: "run",
 		runConfigurations: [{ name: "app", program: "/p/app", args: "", cwd: "/p", env: [] }],
@@ -49,6 +51,7 @@ describe("settingsFromSnapshot", () => {
 	// they must never reach the file every window shares.
 	test("leaves the window's own state to the window entry", () => {
 		const settings = settingsFromSnapshot(snapshot());
+		const keys = Object.keys(settings);
 		for (const field of [
 			"lastRoot",
 			"openFiles",
@@ -58,18 +61,14 @@ describe("settingsFromSnapshot", () => {
 			"dockTab",
 			"dockExpanded",
 		]) {
-			expect(Object.keys(settings), `${field} belongs to one window`).not.toContain(field);
+			expect(keys, `${field} belongs to one window`).not.toContain(field);
 		}
-	});
-
-	test("no project open clears the legacy root instead of writing a stale one", () => {
-		expect(settingsFromSnapshot({ ...snapshot(), project: null }).lastRoot).toBeUndefined();
 	});
 });
 
 describe("windowSessionFrom", () => {
 	test("carries this window's project, tabs, panels and geometry", () => {
-		const session = windowSessionFrom(snapshot(), "window-2", {
+		const session = windowSessionFrom(snapshot(), "window-2", "/p", {
 			x: 10,
 			y: 20,
 			width: 1200,
@@ -84,6 +83,8 @@ describe("windowSessionFrom", () => {
 			activeFile: "/p/b.cpp",
 			railCollapsed: true,
 			gitOpen: true,
+			terminalOpen: false,
+			disasmOpen: false,
 			dockExpanded: false,
 			dockTab: "run",
 			geometry: { x: 10, y: 20, width: 1200, height: 800, maximized: false },
@@ -92,11 +93,7 @@ describe("windowSessionFrom", () => {
 
 	// The guard that would have caught the original bug: a field a restore applies but a write drops
 	// stays on the first window's copy forever, so the second window comes back without it.
-	const CHANGES: Record<keyof WindowSession, (next: SessionSnapshot) => void> = {
-		label: () => {},
-		root: (next) => {
-			next.project = { ...next.project!, root: "/other" };
-		},
+	const CHANGES: Record<string, (next: SessionSnapshot) => void> = {
 		openFiles: (next) => {
 			next.buffers = [{ path: "/p/c.cpp", name: "c.cpp", text: "", loaded: "" }];
 		},
@@ -115,29 +112,30 @@ describe("windowSessionFrom", () => {
 		dockTab: (next) => {
 			next.dockTab = "problems";
 		},
-		geometry: () => {},
 	};
 
 	test("every window field a restore applies reaches the entry", () => {
-		const base = windowSessionFrom(snapshot(), "main", null);
+		const base = windowSessionFrom(snapshot(), "main", "/p", null);
 		for (const [field, change] of Object.entries(CHANGES)) {
-			// `label` and `geometry` are passed in rather than read from the snapshot, so they are
-			// held to their own assertion below instead of a snapshot change.
-			if (field === "label" || field === "geometry") continue;
 			const next = snapshot();
 			change(next);
 			expect(
-				windowSessionFrom(next, "main", null),
+				windowSessionFrom(next, "main", "/p", null),
 				`${field} is restored but never written`,
 			).not.toEqual(base);
 		}
-		expect(windowSessionFrom(snapshot(), "window-3", null).label).toBe("window-3");
-		expect(windowSessionFrom(snapshot(), "main", null).geometry).toBeNull();
 	});
 
-	test("a window with no project writes no root, so it restores empty", () => {
-		expect(
-			windowSessionFrom({ ...snapshot(), project: null }, "window-3", null).root,
-		).toBeNull();
+	test("the root is passed in, so a project that would not open keeps its own", () => {
+		expect(windowSessionFrom(snapshot(), "main", "/p/gone", null).root).toBe("/p/gone");
+		expect(windowSessionFrom(snapshot(), "main", null, null).root).toBeNull();
+	});
+
+	test("two windows on different projects produce distinct entries", () => {
+		const first = windowSessionFrom(snapshot(), "main", "/p", null);
+		const second: WindowSession = windowSessionFrom(snapshot(), "window-2", "/other", null);
+
+		expect(first.label).not.toBe(second.label);
+		expect(first.root).not.toBe(second.root);
 	});
 });

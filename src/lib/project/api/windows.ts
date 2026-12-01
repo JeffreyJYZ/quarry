@@ -21,6 +21,10 @@ export type WindowSession = {
 	activeFile: string | null;
 	railCollapsed: boolean;
 	gitOpen: boolean;
+	/** The terminal panel's shells do not survive a quit; only the panel itself comes back. */
+	terminalOpen: boolean;
+	/** The disassembly split beside the editor. */
+	disasmOpen: boolean;
 	dockExpanded: boolean | null;
 	dockTab: string;
 	geometry: WindowGeometry | null;

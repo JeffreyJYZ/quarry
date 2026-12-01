@@ -9,13 +9,13 @@
 //! `main` entry rather than duplicated.
 
 use crate::settings::{
-    lands_on_a_monitor, read_settings_at, sessions_from, settings_path, WindowGeometry,
-    WindowSession,
+    FieldOwner, WindowGeometry, WindowSession, lands_on_a_monitor, persist_at, read_settings_at,
+    sessions_from, settings_path,
 };
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
-use super::contract;
 use super::MAIN_LABEL;
+use super::contract;
 
 /// Monitors as `(x, y, width, height)` in logical pixels, which is what a stored rectangle uses.
 fn monitor_rects(app: &AppHandle) -> Vec<(f64, f64, f64, f64)> {
@@ -72,13 +72,13 @@ fn build_for(app: &AppHandle, session: &WindowSession) -> Result<(), String> {
             .min_inner_size(contract::MIN_WIDTH, contract::MIN_HEIGHT)
             .theme(contract::theme());
 
-    if let Some(geometry) = &session.geometry {
-        if let Some((x, y, width, height)) = placeable(app, geometry) {
-            builder = builder
-                .position(x, y)
-                .inner_size(width, height)
-                .maximized(geometry.maximized);
-        }
+    if let Some(geometry) = &session.geometry
+        && let Some((x, y, width, height)) = placeable(app, geometry)
+    {
+        builder = builder
+            .position(x, y)
+            .inner_size(width, height)
+            .maximized(geometry.maximized);
     }
 
     #[cfg(target_os = "macos")]
@@ -105,17 +105,29 @@ pub fn restore_windows(app: &AppHandle) -> Vec<String> {
     let Ok(read) = read_settings_at(&path) else {
         return Vec::new();
     };
+    let sessions = sessions_from(&read.settings);
+    if sessions.is_empty() {
+        // Every window was closed on purpose; the conf's own window is all a launch opens, and it
+        // must not be handed the last project the user deliberately closed.
+        return Vec::new();
+    }
     let mut failures: Vec<String> = Vec::new();
-    for session in sessions_from(&read.settings) {
+    for session in &sessions {
         // The conf's window is already live under `main`; adopting it keeps one window, not two.
         if app.get_webview_window(&session.label).is_some() {
             place(app, &session.label, session.geometry.as_ref());
             continue;
         }
-        if let Err(error) = build_for(app, &session) {
+        if let Err(error) = build_for(app, session) {
             failures.push(error);
         }
     }
+    // The labels the set was resolved to are the ones every webview will write back under, so they
+    // are stored now: a file whose `main` was closed otherwise keeps a stale label next to the new
+    // one and reopens one window too many on the launch after this.
+    let mut settings = read.settings;
+    settings.windows = sessions;
+    let _ = persist_at(&path, settings, FieldOwner::Windows);
     failures
 }
 

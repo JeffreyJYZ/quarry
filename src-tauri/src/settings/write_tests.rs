@@ -5,12 +5,14 @@ use super::*;
 #[cfg(test)]
 mod tests_group {
     use crate::settings::{
-        persist_at, read_settings_at, upsert_session, write_atomic, Settings, WindowSession,
+        FieldOwner, Settings, WindowSession, forget_session_at, persist_at, read_settings_at,
+        upsert_session, write_atomic,
     };
 
     /// A throwaway config directory and the `settings.json` path a write would use.
     fn path_for(label: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("quarry-persist-{}-{label}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("quarry-persist-{}-{label}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("creates the temp dir");
         dir.join("settings.json")
@@ -30,17 +32,18 @@ mod tests_group {
     }
 
     #[test]
-    fn a_whole_file_save_keeps_a_window_entry_it_did_not_own() {
+    fn a_whole_file_save_leaves_the_window_list_to_the_window_commands() {
         let path = path_for("keeps-other-window");
         let mut on_disk = Settings::default();
         upsert_session(&mut on_disk, window("main", "/p/one"));
         upsert_session(&mut on_disk, window("window-2", "/p/two"));
         write(&path, &on_disk);
 
-        // This is the launch snapshot of the first window: it has never heard of `window-2`.
+        // This is the launch snapshot of the first window: it has never heard of `window-2`, and its
+        // own entry is as old as it was when it launched.
         let mut stale = Settings::default();
         upsert_session(&mut stale, window("main", "/p/one-edited"));
-        persist_at(&path, stale, false).expect("saves");
+        persist_at(&path, stale, FieldOwner::Session).expect("saves");
 
         let read = read_settings_at(&path).expect("reads back");
         let labels: Vec<&str> = read
@@ -56,8 +59,8 @@ mod tests_group {
         );
         assert_eq!(
             read.settings.windows[0].root.as_deref(),
-            Some("/p/one-edited"),
-            "the saving window's own entry still landed"
+            Some("/p/one"),
+            "a whole-file save never writes the list; that is what the window command is for"
         );
     }
 
@@ -71,7 +74,7 @@ mod tests_group {
 
         let mut authoritative = Settings::default();
         upsert_session(&mut authoritative, window("main", "/p/one"));
-        persist_at(&path, authoritative, true).expect("saves");
+        persist_at(&path, authoritative, FieldOwner::Windows).expect("saves");
 
         let read = read_settings_at(&path).expect("reads back");
         assert_eq!(
@@ -83,12 +86,90 @@ mod tests_group {
     }
 
     #[test]
+    fn a_closed_window_is_forgotten_by_the_destroy_path() {
+        let path = path_for("destroy");
+        let mut settings = Settings::default();
+        upsert_session(&mut settings, window("main", "/p/one"));
+        upsert_session(&mut settings, window("window-2", "/p/two"));
+        write(&path, &settings);
+
+        forget_session_at(&path, "window-2");
+
+        let read = read_settings_at(&path).expect("reads back");
+        assert_eq!(
+            read.settings.windows.len(),
+            1,
+            "a closed window must stay closed"
+        );
+        assert_eq!(read.settings.windows[0].label, "main");
+    }
+
+    /// A real directory, because the recent-roots list drops paths that do not exist on read.
+    fn existing_dir(label: &str) -> String {
+        let dir =
+            std::env::temp_dir().join(format!("quarry-recent-{}-{label}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("creates the directory");
+        dir.to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn a_session_save_keeps_another_windows_recent_root() {
+        let path = path_for("recent-roots");
+        let just_opened = existing_dir("just-opened");
+        let older = existing_dir("older");
+        // `remember_root` lands the project the user just opened in another window.
+        let on_disk = Settings {
+            recent_roots: vec![just_opened.clone()],
+            ..Default::default()
+        };
+        write(&path, &on_disk);
+
+        // This window launched before that and has never heard of it.
+        let stale = Settings {
+            recent_roots: vec![older],
+            ..Default::default()
+        };
+        persist_at(&path, stale, FieldOwner::Session).expect("saves");
+
+        let read = read_settings_at(&path).expect("reads back");
+        assert_eq!(
+            read.settings.recent_roots,
+            vec![just_opened],
+            "a session save deleted a root another path had just written"
+        );
+    }
+
+    #[test]
+    fn the_recent_roots_path_keeps_its_own_list_and_the_window_set() {
+        let path = path_for("roots-owner");
+        let mut on_disk = Settings::default();
+        upsert_session(&mut on_disk, window("main", "/p/one"));
+        upsert_session(&mut on_disk, window("window-2", "/p/two"));
+        write(&path, &on_disk);
+
+        let next_root = existing_dir("three");
+        let next = Settings {
+            recent_roots: vec![next_root.clone()],
+            ..Default::default()
+        };
+        persist_at(&path, next, FieldOwner::RecentRoots).expect("saves");
+
+        let read = read_settings_at(&path).expect("reads back");
+        assert_eq!(read.settings.recent_roots, vec![next_root]);
+        assert_eq!(
+            read.settings.windows.len(),
+            2,
+            "the window set is not this path's to clear"
+        );
+    }
+
+    #[test]
     fn a_save_into_an_empty_directory_still_writes_the_list() {
         let path = path_for("empty-dir");
         let mut settings = Settings::default();
         upsert_session(&mut settings, window("main", "/p/one"));
 
-        persist_at(&path, settings, false).expect("the first save creates the file");
+        persist_at(&path, settings, FieldOwner::Session).expect("the first save creates the file");
 
         let read = read_settings_at(&path).expect("reads back");
         assert_eq!(read.settings.windows.len(), 1);

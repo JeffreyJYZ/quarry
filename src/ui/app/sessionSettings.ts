@@ -9,6 +9,8 @@ export type SessionSnapshot = {
 	activePath: string | null;
 	railCollapsed: boolean;
 	gitOpen: boolean;
+	terminalOpen: boolean;
+	disasmOpen: boolean;
 	panelOpen: boolean | null;
 	dockTab: DockTab;
 	runConfigurations: RunConfiguration[];

@@ -51,6 +51,17 @@ pub use window_list::*;
 
 mod windows_tests;
 pub use windows_tests::*;
+mod panel_tests;
+pub use panel_tests::*;
+
+mod geometry_tests;
+pub use geometry_tests::*;
+
+mod closed_tests;
+pub use closed_tests::*;
+
+mod lock_tests;
+pub use lock_tests::*;
 
 mod write_tests;
 pub use write_tests::*;

@@ -33,6 +33,13 @@ pub struct WindowSession {
     pub rail_collapsed: bool,
     #[serde(default)]
     pub git_open: bool,
+    /// Whether the terminal panel is open. Its shells do not survive a quit, so this restores the
+    /// panel, never a process.
+    #[serde(default)]
+    pub terminal_open: bool,
+    /// Whether the disassembly split is open beside the editor.
+    #[serde(default)]
+    pub disasm_open: bool,
     /// Whether the dock is expanded; `None` follows the error count, as it always has.
     #[serde(default)]
     pub dock_expanded: Option<bool>,
@@ -55,6 +62,8 @@ impl Default for WindowSession {
             active_file: None,
             rail_collapsed: false,
             git_open: false,
+            terminal_open: false,
+            disasm_open: false,
             dock_expanded: None,
             dock_tab: dock_tab_default(),
             geometry: None,
@@ -74,6 +83,8 @@ pub fn legacy_session(settings: &Settings) -> WindowSession {
         active_file: settings.active_file.clone(),
         rail_collapsed: settings.rail_collapsed,
         git_open: settings.git_open,
+        terminal_open: false,
+        disasm_open: false,
         dock_expanded: settings.dock_expanded,
         dock_tab: settings.dock_tab.clone(),
         geometry: None,
@@ -104,23 +115,29 @@ pub fn drop_session(settings: &mut Settings, label: &str) -> bool {
 /// Keep the three legacy fields mirroring the `main` entry.
 ///
 /// They are not read by this build any more, but every installed older build restores from them, and
-/// the repo's own rule is that a file this build writes must still load where it came from.
+/// the repo's own rule is that a file this build writes must still load where it came from. No entry
+/// at all — every window was closed — clears them, so the next launch opens an empty window instead
+/// of reopening the last project the user deliberately closed.
 pub fn mirror_legacy(settings: &mut Settings) {
-    let Some(main) = settings.windows.iter().find(|e| e.label == MAIN_LABEL) else {
-        return;
+    let main = settings
+        .windows
+        .iter()
+        .find(|entry| entry.label == MAIN_LABEL)
+        .cloned();
+    let (root, files, active) = match main {
+        Some(entry) => (entry.root, entry.open_files, entry.active_file),
+        None => (None, Vec::new(), None),
     };
-    settings.last_root = main.root.clone();
-    settings.open_files = main.open_files.clone();
-    settings.active_file = main.active_file.clone();
+    settings.last_root = root;
+    settings.open_files = files;
+    settings.active_file = active;
 }
 
 /// Read the window list one entry at a time, so one unreadable window costs only that window.
 ///
 /// The whole-file repair removes a key whose value cannot be deserialised, which for this list would
 /// throw away every window to punish one. Dropping the entries that fail keeps the rest.
-pub fn deserialize_window_sessions<'de, D>(
-    deserializer: D,
-) -> Result<Vec<WindowSession>, D::Error>
+pub fn deserialize_window_sessions<'de, D>(deserializer: D) -> Result<Vec<WindowSession>, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
@@ -130,4 +147,3 @@ where
         .filter_map(|value| serde_json::from_value::<WindowSession>(value).ok())
         .collect())
 }
-

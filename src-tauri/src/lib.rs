@@ -1,5 +1,6 @@
 mod atomic_write;
 mod bookmarks;
+mod boot;
 mod build_task;
 mod dap;
 mod dock;
@@ -188,20 +189,7 @@ pub fn run() {
         .on_menu_event(|app, event| {
             menu::on_menu_event(app, event);
         })
-        .setup(|app| {
-            let menu = menu::build_menu(app.handle())?;
-            app.set_menu(menu)?;
-            dock::install_for(app.handle());
-            // Every launch reopens the whole set, not only an update restart: the kind of start is
-            // not something the app can tell apart, and a restore that depends on it would forget a
-            // window on the launch that happened to be a plain reopen.
-            let failures = windows::restore_windows(app.handle());
-            windows::reveal_main(app.handle());
-            for failure in &failures {
-                eprintln!("quarry window restore: {failure}");
-            }
-            Ok(())
-        })
+        .setup(|app| boot::install(app))
         .build(tauri::generate_context!())
         .expect("error while building the application")
         .run(lifecycle::on_run_event);

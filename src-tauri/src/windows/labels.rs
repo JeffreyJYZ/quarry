@@ -4,11 +4,9 @@
 //! window's label must be picked against the labels that are alive at that moment. The numbering is
 //! a scan for the first free index rather than a counter: a closed window's number becomes free
 //! again, and a counter would keep climbing and never reuse it.
-
-/// The label of the window `tauri.conf.json` declares, and the one a first extra window follows.
-///
-/// A legacy single-window file has no label of its own, so its entry takes the [`super::MAIN_LABEL`]
-/// the reopen path adopts; production reads the live labels from the handle.
+//!
+//! The conf's window carries [`super::MAIN_LABEL`], and a legacy single-window file's entry takes the
+//! same label so the reopen path adopts that window instead of opening a second one.
 
 /// The label for the next window, given the ones already alive.
 ///

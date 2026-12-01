@@ -166,6 +166,8 @@ export function useShellGlue(options: GlueOptions) {
 			onPreferences: (next) => settings.setPreferences(normalizePreferences(next)),
 			onRailCollapsed: panels.setRailCollapsed,
 			onGitOpen: panels.setGitOpen,
+			onTerminalOpen: panels.setTerminalOpen,
+			onDisasmOpen: panels.setDisasmOpen,
 			onPanelOpen: panels.setPanelOpen,
 			onRecentRoots: workspace.setRecentRoots,
 			onRecentFiles: workspace.setRecentFiles,

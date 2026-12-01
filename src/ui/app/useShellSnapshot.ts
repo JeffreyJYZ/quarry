@@ -23,6 +23,8 @@ export function useShellSnapshot(args: {
 		activePath,
 		railCollapsed: panels.railCollapsed,
 		gitOpen: panels.gitOpen,
+		terminalOpen: panels.terminalOpen,
+		disasmOpen: panels.disasmOpen,
 		panelOpen: panels.panelOpen,
 		dockTab: panels.dockTab,
 		runConfigurations: runs.configurations,

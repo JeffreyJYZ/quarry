@@ -47,5 +47,9 @@ export async function writeUserWide(
 	preserved: Record<string, unknown>,
 	snapshot: SessionSnapshot,
 ): Promise<void> {
-	await writeSettings(userWideFor(preserved, settingsFromSnapshot(snapshot)));
+	// `recentRoots` is written by its own command on every project open, so re-sending the value this
+	// window read at launch would delete another window's just-opened project from Recents. The window
+	// list is owned by its own command for the same reason.
+	const { recentRoots: _recentRoots, windows: _windows, ...rest } = preserved;
+	await writeSettings(userWideFor(rest, settingsFromSnapshot(snapshot)));
 }
