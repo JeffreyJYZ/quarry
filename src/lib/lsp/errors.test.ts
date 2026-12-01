@@ -56,4 +56,14 @@ describe("classifySymbolFailure", () => {
 			symbolFailureNotice(new Error("clangd exited with status 1"), "symbols unavailable: "),
 		).toBe("symbols unavailable: clangd exited with status 1");
 	});
+
+	// The backend replaces a code it kept receiving with this line, because the code is classified
+	// "ask again, say nothing" and once no newer ask exists that silence is the whole failure. If
+	// this text ever started matching the retryable or silent rule, the popup would go blank again
+	// with nothing to read — the exact defect, restored silently.
+	test("the line a settled-on failure carries is shown, not swallowed", () => {
+		const line = "clangd is still preparing /p/src/main.cpp: no symbols yet";
+		expect(classifySymbolFailure(line)).toBe("show");
+		expect(symbolFailureNotice(line)).toBe(line);
+	});
 });
