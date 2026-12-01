@@ -24,6 +24,7 @@ mock.module("@/lib/project/api", () => ({
 }));
 
 import { setLspContext } from "@/lib/lsp/context";
+import { NO_SYMBOLS } from "@/lib/outline/structure";
 import Outline from "@/ui/outline/Outline";
 
 beforeEach(() => {
@@ -47,13 +48,13 @@ describe("an outline that has just changed file", () => {
 			<Outline root="/p" activePath="/p/src/empty.cpp" onNavigate={() => {}} />,
 		);
 
-		await waitFor(() => expect(shownText()).toContain("No symbols."));
+		await waitFor(() => expect(shownText()).toContain(NO_SYMBOLS));
 
 		// A file whose answer has not arrived yet: nothing from the old file may still be on screen.
 		answers = { "/p/src/other.cpp": [MAIN] };
 		view.rerender(<Outline root="/p" activePath="/p/src/other.cpp" onNavigate={() => {}} />);
 
-		expect(shownText()).not.toContain("No symbols.");
+		expect(shownText()).not.toContain(NO_SYMBOLS);
 		await waitFor(() => expect(shownText()).toContain("main"));
 	});
 
@@ -79,11 +80,11 @@ describe("an outline that has just changed file", () => {
 			<Outline root="/p" activePath="/p/src/empty.cpp" onNavigate={() => {}} />,
 		);
 
-		await waitFor(() => expect(shownText()).toContain("No symbols."));
+		await waitFor(() => expect(shownText()).toContain(NO_SYMBOLS));
 
 		view.rerender(<Outline root="/p" activePath={null} onNavigate={() => {}} />);
 
-		expect(shownText()).not.toContain("No symbols.");
+		expect(shownText()).not.toContain(NO_SYMBOLS);
 		expect(shownText()).toContain("No file open.");
 	});
 });
