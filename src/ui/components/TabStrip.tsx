@@ -35,10 +35,10 @@ export default function TabStrip({
 }: TabStripProps) {
 	/** One tab owns the tab stop; the others are reachable with the arrow keys. */
 	const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
-	const selectedIndex = Math.max(
-		0,
-		buffers.findIndex((buffer) => buffer.path === activePath),
-	);
+	/** The rows themselves, so a reveal brings a whole tab into view rather than its name alone. */
+	const tabRows = useRef<(HTMLDivElement | null)[]>([]);
+	const activeIndex = buffers.findIndex((buffer) => buffer.path === activePath);
+	const selectedIndex = Math.max(0, activeIndex);
 	const onTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
 		const next = rovingIndex(event.key, selectedIndex, buffers.length);
 		if (next === null) return;
@@ -48,6 +48,21 @@ export default function TabStrip({
 		onActivate(target.path);
 		tabButtons.current[next]?.focus();
 	};
+
+	/**
+	 * Keep the active tab on screen.
+	 *
+	 * The strip scrolls horizontally once enough tabs are open, so activating a file that sits past
+	 * the right edge — the Explorer, quick open, the breadcrumb — otherwise leaves a selected tab
+	 * nobody can see. Focusing a tab happens to scroll it into view, which is why the arrow keys
+	 * looked correct while a click did not.
+	 */
+	useEffect(() => {
+		if (activeIndex < 0) return;
+		tabRows.current[activeIndex]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+		// The index, not the path or the count: a close shifts the active tab's position without
+		// changing either one, and the buffers array is rebuilt on every keystroke.
+	}, [activeIndex]);
 
 	/** Escape backs out of a pending close, matching the inline choice's own "keep it open". */
 	useEffect(() => {
@@ -76,7 +91,14 @@ export default function TabStrip({
 						.join(" ");
 
 					return (
-						<div key={buffer.path} className={rowClass} role="presentation">
+						<div
+							key={buffer.path}
+							className={rowClass}
+							role="presentation"
+							ref={(node) => {
+								tabRows.current[index] = node;
+							}}
+						>
 							{confirming ? (
 								<>
 									<span className="tab-name tab-confirm-name" title={buffer.path}>
