@@ -15,7 +15,7 @@ import { useEditorActions } from "@/ui/app/useEditorActions";
 import { useGitState } from "@/ui/app/useGitState";
 import { useOverlays } from "@/ui/app/useOverlays";
 import { usePanels } from "@/ui/app/usePanels";
-import { useRunControls } from "@/ui/app/useRunControls";
+import { useShellRunControls } from "@/ui/app/useShellRunControls";
 import { useSaveBuffers } from "@/ui/app/useSaveBuffers";
 import { useSettings } from "@/ui/app/useSettings";
 import { useShellSnapshot } from "@/ui/app/useShellSnapshot";
@@ -57,14 +57,7 @@ export function useShell() {
 	const split = useSplit({ buffers: workspace.buffers, activePath });
 	const todos = useTodos(root);
 	const git = useGitState({ root, activePath, onNotice: setNotice });
-	const runs = useRunControls({
-		root,
-		initialConfigurations: runConfigurationsRef.current,
-		onConfigurationsChange: (next: RunConfiguration[]) => {
-			runConfigurationsRef.current = next;
-		},
-		onNotice: setNotice,
-	});
+	const runs = useShellRunControls(root, runConfigurationsRef, setNotice);
 	const settings = useSettings({
 		root,
 		onNotice: setNotice,
@@ -107,6 +100,10 @@ export function useShell() {
 		runningRef: lspRunningRef,
 		restartToken: lspRestart.token,
 		onError: reportNotice,
+		editorBuffers: workspace.buffers,
+		buildRoot: workspace.project?.buildRoot ?? null,
+		cmakeBuildDir: settings.projectSettings?.cmakeBuildDir ?? null,
+		backgroundDocuments: effective.backgroundDocuments,
 	});
 	diagnosticsEventRef.current = diagnostics.applyEvent;
 	const debug = useDebugSession(root, settings.buildProfile);

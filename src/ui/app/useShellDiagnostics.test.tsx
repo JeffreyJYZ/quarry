@@ -7,12 +7,18 @@ import type { Diagnostic } from "@/lib/project/api";
 type Publish = (event: { root: string; path: string; diagnostics: Diagnostic[] }) => void;
 let publish: Publish | null = null;
 
+const actual = await import("@/lib/project/api");
+
 mock.module("@/lib/project/api", () => ({
+	...actual,
 	onDiagnostics: async (handler: Publish) => {
 		publish = handler;
 		return () => {};
 	},
 	onSessionEnded: async () => () => {},
+	listFiles: async () => [],
+	readTextFile: async () => ({ text: "", encoding: null }),
+	onFsChanged: async () => () => {},
 }));
 
 // The wiring's own restart machinery is not what these tests are about: they prove the diagnostics
