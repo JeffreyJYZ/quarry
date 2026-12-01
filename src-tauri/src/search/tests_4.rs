@@ -2,14 +2,8 @@
 
 pub(crate) use crate::ignore;
 pub(crate) use crate::types::{SearchMatch, SearchReport};
-pub use regex::RegexBuilder;
-pub use serde_json::Value;
-pub use std::env;
 pub use std::fs;
-pub use std::io::{BufRead, BufReader, Read};
 pub use std::path::{Path, PathBuf};
-pub use std::process::{Child, Command, ExitStatus, Stdio};
-pub use std::thread::{self, JoinHandle};
 pub use std::time::Instant;
 
 use super::*;

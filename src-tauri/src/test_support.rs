@@ -15,6 +15,15 @@ pub fn path_lock() -> MutexGuard<'static, ()> {
     guard.unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+/// The running search is process-wide state: a newer query cancels the one already in flight. Tests
+/// run in parallel inside one process, so every test that starts a search holds this for its
+/// duration — otherwise one test's search cancels another's and both see an empty report.
+pub fn search_lock() -> MutexGuard<'static, ()> {
+    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+    let guard = LOCK.get_or_init(|| Mutex::new(())).lock();
+    guard.unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 pub fn with_path<T>(value: &str, body: impl FnOnce() -> T) -> T {
     let _guard = path_lock();
     let previous = std::env::var_os("PATH");
@@ -25,6 +34,22 @@ pub fn with_path<T>(value: &str, body: impl FnOnce() -> T) -> T {
         None => unsafe { std::env::remove_var("PATH") },
     }
     result
+}
+
+/// Runs a search while holding the process-wide search slot.
+///
+/// A newer query cancels the one already running, which is correct for the app and wrong for a test
+/// suite where searches run in parallel: without this guard one test cancels another and both see an
+/// empty report. Every test that starts a search goes through here.
+pub fn search_guarded(
+    root: &str,
+    query: &str,
+    max_results: u32,
+    case_sensitive: bool,
+    fixed_strings: bool,
+) -> Result<crate::types::SearchReport, String> {
+    let _guard = search_lock();
+    crate::search::search(root, query, max_results, case_sensitive, fixed_strings)
 }
 
 pub struct TempDir(PathBuf);
