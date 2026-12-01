@@ -40,8 +40,8 @@ describe("chord spelling", () => {
 
 	test("the documented table yields one default per command", () => {
 		const defaults = defaultKeybindings();
-		expect(defaults["Split editor right"]).toBe("Cmd+\\");
-		expect(defaults["Close the active tab"]).toBe("Cmd+W");
+		expect(defaults["Toggle the split editor"]).toBe("Cmd+\\");
+		expect(defaults["Reopen the last closed tab"]).toBe("Cmd+Shift+T");
 	});
 });
 
@@ -93,18 +93,22 @@ describe("the live chord store", () => {
 
 describe("reading the file's keybindings", () => {
 	test("a file with no block loads as the documented chords", () => {
-		expect(normalizeKeybindings(undefined)).toEqual(defaultKeybindings());
+		expect(normalizeKeybindings(undefined)).toEqual({});
 	});
 
 	test("a malformed block degrades to defaults rather than throwing", () => {
-		expect(normalizeKeybindings({ "Go to line": 7 })).toEqual(defaultKeybindings());
-		expect(normalizeKeybindings("nonsense")).toEqual(defaultKeybindings());
+		expect(normalizeKeybindings({ "Go to line": 7 })).toEqual({});
+		expect(normalizeKeybindings("nonsense")).toEqual({});
 	});
 
 	test("a known command with a real chord overrides only itself", () => {
 		const map = normalizeKeybindings({ "Go to line": "Cmd+Alt+J" });
 		expect(map["Go to line"]).toBe("Cmd+Alt+J");
-		expect(map["Close the active tab"]).toBe("Cmd+W");
+		expect(map["Next tab"]).toBeUndefined();
+	});
+
+	test("a name the sheet does not carry is dropped", () => {
+		expect(normalizeKeybindings({ "Close the active tab": "Cmd+Alt+X" })).toEqual({});
 	});
 
 	test("only the overrides are written back", () => {

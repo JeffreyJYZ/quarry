@@ -40,6 +40,16 @@ export function searchBackend() {
 	const invoke = async (command: string, args?: Record<string, unknown>) => {
 		const input = args ?? {};
 		calls.push({ command, args: input });
+		// The narrow replaces read and write one file through the app's own commands, so they are
+		// served here as well: a stand-in that only knew the project-wide command would make every
+		// single-hit replace look like a bug in the palette.
+		if (command === "read_text_file") {
+			return { text: readFileSync(String(input.path), "utf8"), encoding: "utf8" };
+		}
+		if (command === "write_text_file") {
+			writeFileSync(String(input.path), String(input.text));
+			return null;
+		}
 		const fixed = input.fixedStrings === true;
 		const sensitive = input.caseSensitive === true;
 		if (command === "search_project" || command === "replace_project") {

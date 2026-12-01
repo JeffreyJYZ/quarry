@@ -60,6 +60,32 @@ pub fn lsp_symbols_cancelled(path: &str, attempt: u32, bound_ms: u128) {
     );
 }
 
+/// A document the session already held was empty, so it was re-announced from disk.
+///
+/// The line that makes the defect visible: an empty `didOpen` before the buffer has loaded leaves
+/// clangd answering nothing for that file forever, and without this line the log shows a session
+/// start and then silence.
+pub fn lsp_document_reannounced(path: &str) {
+    global::write(
+        Level::Info,
+        "lsp",
+        &format!("didOpen held no text for {path}, re-announcing it from disk"),
+    );
+}
+
+/// A symbol ask the server answered, with how many symbols the answer held.
+///
+/// The counterpart to [`lsp_symbols_failed`], and the one the log was missing: a successful ask that
+/// returned nothing left no trace at all, so "the panel is empty" could not be told apart from "the
+/// request never ran". Zero is logged too, because zero is an answer.
+pub fn lsp_symbols_answered(path: &str, count: usize) {
+    global::write(
+        Level::Info,
+        "lsp",
+        &format!("documentSymbol answered {path}: {count} symbols"),
+    );
+}
+
 /// A symbol ask that ended without symbols, saying which of the two ways it did.
 pub fn lsp_symbols_failed(path: &str, reason: &str) {
     global::write(

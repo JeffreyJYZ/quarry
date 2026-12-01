@@ -85,6 +85,20 @@ mod tests_real_path {
         }
     }
 
+    /// An empty list is the server's answer, not a failure: the caller must be able to say so, which
+    /// is what separates "this file has no symbols" from "the ask failed". Both used to read as an
+    /// empty panel, and that is why the defect took three attempts.
+    #[test]
+    fn an_empty_answer_is_an_answer_not_a_failure() {
+        let path = file_holding("real-empty.cpp", "int main() { return 0; }\n");
+        let session = session_answering(&path, Answers::Empty);
+
+        let symbols = tauri::async_runtime::block_on(symbols_on(&session, &path))
+            .expect("an empty list is a success");
+
+        assert!(symbols.is_empty(), "the answer was empty");
+    }
+
     /// The bound is a settle wait, not a failure: a server that keeps cancelling still gets the
     /// re-ask, and the caller then receives a line the user can read instead of a code the UI is
     /// told to swallow.

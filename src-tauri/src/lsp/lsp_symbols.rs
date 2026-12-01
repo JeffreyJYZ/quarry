@@ -66,8 +66,11 @@ pub async fn symbols_on(session: &Arc<Mutex<Session>>, path: &str) -> Result<Vec
     }
 
     let settled = settle_symbols(result, &session_name(session), path);
-    if let Err(error) = &settled {
-        crate::logging::lsp_symbols_failed(path, error);
+    match &settled {
+        // Zero is an answer, and the difference between it and a failure is the whole diagnosis:
+        // a failed ask is logged separately, so a silent log now means the ask never went out.
+        Ok(symbols) => crate::logging::lsp_symbols_answered(path, symbols.len()),
+        Err(error) => crate::logging::lsp_symbols_failed(path, error),
     }
     settled
 }

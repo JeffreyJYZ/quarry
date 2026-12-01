@@ -1,7 +1,6 @@
 import "@/test/dom";
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { cleanup, renderHook } from "@testing-library/react";
-import { defaultKeybindings } from "@/lib/keybindings/model";
 import { resetChords, setChords } from "@/lib/keybindings/store";
 import { useTabKeybindings } from "@/ui/app/useTabKeybindings";
 
@@ -34,30 +33,37 @@ describe("a rebound command's real handler", () => {
 	});
 
 	test("answers the new chord and ignores the old one", () => {
-		const { close } = mount();
-		press("w", { metaKey: true });
-		expect(close).toHaveBeenCalledTimes(1);
+		const { reopen } = mount();
+		press("t", { metaKey: true, shiftKey: true });
+		expect(reopen).toHaveBeenCalledTimes(1);
 
-		setChords({ ...defaultKeybindings(), "Close the active tab": "Cmd+Alt+X" });
-		press("w", { metaKey: true });
-		expect(close).toHaveBeenCalledTimes(1);
+		setChords({ "Reopen the last closed tab": "Cmd+Alt+X" });
+		press("t", { metaKey: true, shiftKey: true });
+		expect(reopen).toHaveBeenCalledTimes(1);
 		press("x", { metaKey: true, altKey: true });
-		expect(close).toHaveBeenCalledTimes(2);
+		expect(reopen).toHaveBeenCalledTimes(2);
 	});
 
 	test("an unbound command never fires, whichever chord is pressed", () => {
-		setChords({ ...defaultKeybindings(), "Close the active tab": "" });
-		const { close } = mount();
-		press("w", { metaKey: true });
+		setChords({ "Reopen the last closed tab": "" });
+		const { reopen } = mount();
+		press("t", { metaKey: true, shiftKey: true });
 		press("x", { metaKey: true, altKey: true });
-		expect(close).not.toHaveBeenCalled();
+		expect(reopen).not.toHaveBeenCalled();
 	});
 
 	test("the tab chords keep their own rows", () => {
-		const { cycle, reopen } = mount();
+		const { cycle } = mount();
 		press("Tab", { ctrlKey: true });
 		expect(cycle).toHaveBeenCalledWith(1);
-		press("t", { metaKey: true, shiftKey: true });
-		expect(reopen).toHaveBeenCalledTimes(1);
+		press("Tab", { ctrlKey: true, shiftKey: true });
+		expect(cycle).toHaveBeenLastCalledWith(-1);
+	});
+
+	test("close keeps its fixed chord, so a rebound strip chord cannot take it", () => {
+		const { close } = mount();
+		setChords({ "Next tab": "Cmd+W" });
+		press("w", { metaKey: true });
+		expect(close).toHaveBeenCalledTimes(1);
 	});
 });

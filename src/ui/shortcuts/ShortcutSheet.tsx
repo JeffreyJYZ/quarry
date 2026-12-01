@@ -87,11 +87,17 @@ export default function ShortcutSheet({ groups, bindings, onChange, onClose }: S
 										<ShortcutRow
 											key={`${entry.action}:${entry.keys.join("+")}`}
 											action={entry.action}
-											chord={effectiveChord(
-												bindings,
-												entry.action,
-												entry.keys,
-											)}
+											chord={
+												entry.menu === true
+													? /* A menu row is an AppKit accelerator: its chord is
+													     what the menu owns, never a stored value. */
+														(normalizeChord(entry.keys) ?? "")
+													: effectiveChord(
+															bindings,
+															entry.action,
+															entry.keys,
+														)
+											}
 											capturing={capture.capturing === entry.action}
 											readOnlyReason={readOnlyReason(entry)}
 											menu={entry.menu === true}

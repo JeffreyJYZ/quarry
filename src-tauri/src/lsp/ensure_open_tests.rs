@@ -142,4 +142,41 @@ pub mod tests_ensure_open {
         assert!(sent.is_empty(), "nothing was sent: {sent:?}");
         assert!(guard.documents.is_empty(), "nothing was stored");
     }
+
+    /// The defect behind "No symbols." on a real C++ file: a `didOpen` sent before the editor had
+    /// loaded the buffer announces the file as empty. clangd answers `documentSymbol` with `[]` for
+    /// an empty document, and every later ask short-circuits on "already open", so the file shows no
+    /// symbols forever. A held document with no text must be re-announced from disk.
+    #[test]
+    fn a_document_held_with_no_text_is_announced_again_from_disk() {
+        let text = "int main() { return 0; }\n";
+        let path = file_holding("stale-empty.cpp", text);
+        let session = session_on_cat();
+        let mut guard = lock(&session);
+        let frames = guard.pipe.take_frames();
+
+        open_document(&mut guard, &path, String::new()).expect("the empty open");
+        let first: Vec<String> = sent_before(&mut guard, &frames)
+            .iter()
+            .map(method)
+            .collect();
+        assert_eq!(first, vec!["textDocument/didOpen"], "the buffer was empty");
+
+        ensure_open(&mut guard, &path).expect("the ask re-announces it");
+
+        let methods: Vec<String> = sent_before(&mut guard, &frames)
+            .iter()
+            .map(method)
+            .collect();
+        assert_eq!(
+            methods,
+            vec!["textDocument/didClose", "textDocument/didOpen"],
+            "the empty document is replaced, not asked about"
+        );
+        assert_eq!(
+            guard.document_texts.get(&path).map(String::as_str),
+            Some(text),
+            "the file's own text is what the server now holds"
+        );
+    }
 }

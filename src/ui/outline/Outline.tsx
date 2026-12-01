@@ -4,6 +4,7 @@ import { useOutlineSymbols } from "@/lib/outline/useOutlineSymbols";
 import { useRunningSessions } from "@/lib/lsp/useLspContext";
 
 import { caretSymbolIndex } from "@/lib/outline/model";
+import { NO_ANSWER, NO_SYMBOLS } from "@/lib/outline/structure";
 import { useOutlineRows } from "@/lib/outline/useOutlineRows";
 import { kindLabel } from "./outlineKinds";
 import "./outline.css";
@@ -19,7 +20,11 @@ export type OutlineProps = {
 
 export default function Outline({ root, activePath, onNavigate, cursor }: OutlineProps) {
 	const running = useRunningSessions();
-	const { symbols, loading, error, noServer } = useOutlineSymbols(root, activePath, running);
+	const { symbols, loading, error, noServer, unanswered } = useOutlineSymbols(
+		root,
+		activePath,
+		running,
+	);
 	const [filter, setFilter] = useState("");
 	const [kbIndex, setKbIndex] = useState(0);
 	const highlightRef = useRef<HTMLButtonElement | null>(null);
@@ -102,8 +107,10 @@ export default function Outline({ root, activePath, onNavigate, cursor }: Outlin
 						<p className="tree-note error">{error}</p>
 					) : noServer ? (
 						<p className="empty">No language server for this file</p>
+					) : unanswered ? (
+						<p className="empty">{NO_ANSWER}</p>
 					) : symbols.length === 0 ? (
-						<p className="empty">No symbols.</p>
+						<p className="empty">{NO_SYMBOLS}</p>
 					) : shownSymbols.length === 0 ? (
 						<p className="empty">No symbol matches</p>
 					) : (

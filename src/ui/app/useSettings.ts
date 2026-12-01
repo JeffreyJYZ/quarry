@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type KeybindingMap, defaultKeybindings } from "@/lib/keybindings/model";
+import { type KeybindingMap } from "@/lib/keybindings/model";
 import { setChords } from "@/lib/keybindings/store";
 import { DEFAULT_PANEL_SIZES, type PanelName, resizePanel } from "@/lib/layout/model";
 import {
@@ -37,7 +37,8 @@ export function useSettings(options: {
 	const { root, onNotice, onOpenSettings } = options;
 	const [preferences, setPreferences] = useState<Preferences>(DEFAULT_PREFERENCES);
 	/** The user's rebindings, defaults filled in; held here so persistence writes them back. */
-	const [keybindings, setKeybindings] = useState<KeybindingMap>(() => defaultKeybindings());
+	/** The overrides this run holds; an untouched command falls back to its documented chord. */
+	const [keybindings, setKeybindings] = useState<KeybindingMap>({});
 	const [projectSettings, setProjectSettings] = useState<ProjectSettings | null>(null);
 	const [report, setReport] = useState<ToolchainReport | null>(null);
 	const writeQueue = useRef<Promise<void>>(Promise.resolve());

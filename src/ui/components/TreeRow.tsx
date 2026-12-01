@@ -1,7 +1,9 @@
+import type { ProblemCount } from "@/lib/problems/tree";
 import type { FileEntry, GitStatusEntry } from "@/lib/project/api";
 import { rowDomId } from "@/lib/tree/keys";
 import { FolderIcon, indent } from "./FileTreeIcons";
 import FileTypeIcon from "./FileTypeIcon";
+import ProblemBadge from "./ProblemBadge";
 
 export type TreeRowProps = {
 	entry: FileEntry;
@@ -13,6 +15,8 @@ export type TreeRowProps = {
 	activePath: string | null;
 	highlightedPath: string | null;
 	hasChangeUnder: boolean;
+	/** Diagnostics this row holds, its own for a file and its descendants' for a folder. */
+	problems: ProblemCount;
 	onToggle: (path: string) => void;
 	onOpenFile: (entry: FileEntry) => void;
 	onMenu: (entry: FileEntry, x: number, y: number) => void;
@@ -58,6 +62,7 @@ export function TreeRow({
 	activePath,
 	highlightedPath,
 	hasChangeUnder,
+	problems,
 	onToggle,
 	onOpenFile,
 	onMenu,
@@ -110,6 +115,7 @@ export function TreeRow({
 					{entry.isDir ? <FolderIcon /> : <FileTypeIcon name={entry.name} />}
 				</span>
 				<span className="tree-name">{entry.name}</span>
+				<ProblemBadge count={problems} />
 				<span className="tree-badge-slot">
 					{hasChangeUnder ? <span className="tree-dir-dot" aria-hidden="true" /> : null}
 					{badgeFor(status)}

@@ -1,7 +1,9 @@
 import type { FileEntry, GitStatusEntry } from "@/lib/project/api";
+import { rowProblems, type TreeProblems } from "@/lib/problems/tree";
 import type { DirState, EditState } from "./FileTreeTypes";
 import { indent } from "./FileTreeIcons";
 import { CreateInputRow } from "./TreeCreateInput";
+import TreeLevelNote from "./TreeLevelNote";
 import { TreeRow } from "./TreeRow";
 
 export type TreeLevelProps = {
@@ -26,6 +28,8 @@ export type TreeLevelProps = {
 	onConfirmDelete: (path: string) => void;
 	onCancelDelete: () => void;
 	changes: Record<string, GitStatusEntry["status"]>;
+	/** The counts this level draws, derived once by the tree and passed down. */
+	problems: TreeProblems;
 };
 
 export function TreeLevel({
@@ -49,38 +53,12 @@ export function TreeLevel({
 	onConfirmDelete,
 	onCancelDelete,
 	changes,
+	problems,
 }: TreeLevelProps) {
 	const state = dirs[path];
-	const noteStyle = indent(depth + 1);
-	if (!state || state.status === "loading") {
-		return (
-			<p className="tree-note" style={noteStyle}>
-				loading...
-			</p>
-		);
-	}
-	if (state.status === "error") {
-		return (
-			<button
-				type="button"
-				className="tree-note error"
-				style={noteStyle}
-				title={state.message}
-				onClick={() => onRetry(path)}
-			>
-				{state.message} (retry)
-			</button>
-		);
-	}
-	if (
-		state.entries.length === 0 &&
-		!(editing !== null && "parent" in editing && editing.parent === path)
-	) {
-		return (
-			<p className="tree-note" style={noteStyle}>
-				empty
-			</p>
-		);
+	const creatingHere = editing !== null && "parent" in editing && editing.parent === path;
+	if (!state || state.status !== "ready" || (state.entries.length === 0 && !creatingHere)) {
+		return <TreeLevelNote state={state} depth={depth} path={path} onRetry={onRetry} />;
 	}
 	const showCreateInput =
 		editing?.kind.startsWith("create") === true &&
@@ -158,6 +136,7 @@ export function TreeLevel({
 								activePath={activePath}
 								highlightedPath={highlightedPath}
 								hasChangeUnder={changedDirs.has(entry.path)}
+								problems={rowProblems(problems, entry)}
 								onToggle={onToggle}
 								onOpenFile={onOpenFile}
 								onMenu={onMenu}
@@ -186,6 +165,7 @@ export function TreeLevel({
 								onConfirmDelete={onConfirmDelete}
 								onCancelDelete={onCancelDelete}
 								changes={changes}
+								problems={problems}
 							/>
 						) : null}
 					</li>

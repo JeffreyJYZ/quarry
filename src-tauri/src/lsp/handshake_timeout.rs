@@ -49,7 +49,12 @@ pub const FIRST_REQUEST_ID: i64 = 100;
 pub struct LspState {
     pub sessions: Mutex<HashMap<String, Arc<Mutex<Session>>>>,
     pub in_flight: Mutex<std::collections::HashSet<String>>,
+    /// Which windows hold each session key, so a close only stops a server nobody else reads.
+    pub owners: owners::Owners,
 }
+
+/// The label a start carries when the caller names no window: one window is all there is.
+pub const MAIN_OWNER: &str = "main";
 
 /// A live server process plus the documents opened against it.
 pub struct Session {
@@ -101,6 +106,12 @@ pub struct Pending {
 }
 
 impl Session {
+    /// The child's process id, so a test can prove the server is really gone.
+    #[cfg(test)]
+    pub(crate) fn pid(&self) -> u32 {
+        self.pipe.child.id()
+    }
+
     /// Send one request and hand back its id and the channel its answer will arrive on.
     ///
     /// The pending entry is registered before the frame goes out, so a fast server cannot answer

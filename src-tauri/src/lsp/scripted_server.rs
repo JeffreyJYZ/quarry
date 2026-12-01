@@ -47,6 +47,8 @@ pub mod tests_scripted_server {
         AfterOneCancel,
         /// Cancel every ask and never send anything unprompted.
         Never,
+        /// Answer every ask with an empty list, which is an answer and not a failure.
+        Empty,
     }
 
     /// A session over `cat`, with a scripted server behind it.
@@ -100,12 +102,15 @@ pub mod tests_scripted_server {
                     let cancel = match answers {
                         Answers::AfterOneCancel => asks == 1,
                         Answers::Never => true,
+                        Answers::Empty => false,
                     };
                     if cancel {
                         json!({
                             "jsonrpc": "2.0", "id": id,
                             "error": { "code": CONTENT_MODIFIED, "message": CANCELLED },
                         })
+                    } else if matches!(answers, Answers::Empty) {
+                        json!({ "jsonrpc": "2.0", "id": id, "result": [] })
                     } else {
                         json!({
                             "jsonrpc": "2.0", "id": id,

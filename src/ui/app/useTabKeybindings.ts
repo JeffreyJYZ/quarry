@@ -5,12 +5,13 @@ import { inTerminal } from "@/ui/app/focusGuard";
 /**
  * Close the active tab, walk the strip, reopen the last closed tab.
  *
- * Close is swallowed even when the editor has focus: in a webview it otherwise reaches the window
+ * Cmd+W is swallowed even when the editor has focus: in a webview it otherwise reaches the window
  * and closes it, which loses every unsaved buffer at once. A terminal is the exception: every key
  * typed into it belongs to the shell, so none of these chords may touch the editor's tabs.
  *
- * The chords are read from the binding store at keystroke time, so a row rebound in the sheet moves
- * the handler with it and the old chord stops matching.
+ * The strip's three chords come from the binding store, so a row rebound in the sheet moves this
+ * handler with it. Close keeps its fixed chord: the sheet documents Cmd+W as the window's close,
+ * which is the menu's row and not one the user can rebind.
  */
 export function useTabKeybindings({
 	closeActiveTab,
@@ -29,7 +30,13 @@ export function useTabKeybindings({
 				reopenClosedTab();
 				return;
 			}
-			if (matchesAction(event, "Close the active tab")) {
+			if (
+				event.metaKey &&
+				!event.ctrlKey &&
+				!event.altKey &&
+				!event.shiftKey &&
+				event.key.toLowerCase() === "w"
+			) {
 				event.preventDefault();
 				closeActiveTab();
 				return;

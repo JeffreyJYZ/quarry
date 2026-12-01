@@ -1,12 +1,20 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { currentWindowLabel } from "@/lib/project/api/windows";
 import type { DiagnosticsEvent, LspStatus, SessionEndedEvent } from "@/lib/project/api/lsp-types";
 
+/**
+ * Start (or join) the server for `root` on behalf of this window.
+ *
+ * The label is what makes two windows share one server instead of the second one adopting a session
+ * it could then stop out from under the first.
+ */
 export function startLsp(
 	root: string,
 	serverPath = "",
 	serverArgs: string[] = [],
 	profile = "",
+	owner = currentWindowLabel(),
 ): Promise<LspStatus> {
 	return invoke<LspStatus>("start_lsp", {
 		root,
@@ -15,11 +23,18 @@ export function startLsp(
 		// The build profile the window has in effect, so the hand-off configures the tree the build
 		// would and clangd analyses the flags the user compiled with.
 		profile: profile === "" ? null : profile,
+		owner,
 	});
 }
 
-export function stopLsp(root: string): Promise<void> {
-	return invoke<void>("stop_lsp", { root });
+/**
+ * Release this window's hold on `root`'s server.
+ *
+ * The backend stops the server only when no other window still holds it, so closing one of two
+ * windows on the same project leaves the other one's hover, definitions and diagnostics alone.
+ */
+export function stopLsp(root: string, owner = currentWindowLabel()): Promise<void> {
+	return invoke<void>("stop_lsp", { root, owner });
 }
 
 /** Opens a document and answers the version the server assigned it. */

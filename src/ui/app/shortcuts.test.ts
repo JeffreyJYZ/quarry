@@ -91,4 +91,20 @@ describe("shortcut sheet against the native menu", () => {
 			expect(entry?.note).toContain("never runs");
 		}
 	});
+
+	test("no chord is listed twice", () => {
+		// Alt+Enter was printed under both Editing and Editor, which is the shape this guards.
+		const seen = new Map<string, string[]>();
+		for (const entry of entries) {
+			const chord = entry.keys.join("+");
+			seen.set(chord, [...(seen.get(chord) ?? []), entry.action]);
+		}
+		const duplicated = [...seen].filter(([, actions]) => actions.length > 1);
+		expect(duplicated).toEqual([]);
+	});
+
+	test("every row names a chord and an action", () => {
+		const blank = entries.filter((entry) => entry.keys.length === 0 || entry.action === "");
+		expect(blank).toEqual([]);
+	});
 });

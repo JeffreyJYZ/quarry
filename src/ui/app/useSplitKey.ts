@@ -11,7 +11,7 @@ type Chord = Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shi
  * the user's, read from the binding store, so rebinding the row in the sheet moves this handler too.
  */
 export function isSplitChord(event: Chord): boolean {
-	return matchesAction(event, "Split editor right");
+	return matchesAction(event, "Toggle the split editor");
 }
 
 /**

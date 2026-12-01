@@ -6,7 +6,7 @@
  * settings file stays readable by hand and a malformed entry can be dropped without losing the rest.
  */
 
-import { SHORTCUT_GROUPS } from "@/lib/consts/app";
+import { SHORTCUT_GROUPS, type ShortcutEntry } from "@/lib/consts/app";
 
 /**
  * Every chord the sheet documents, addressed by the row's action text.
@@ -150,14 +150,35 @@ export function chordFromEvent(
 	return normalizeChord(parts);
 }
 
-/** Every chord the sheet documents by default, from the one table that defines them. */
+/**
+ * The chord each action answers to right now: every in-app row, with a native menu row left out
+ * because the window never reads it.
+ */
 export function defaultKeybindings(): KeybindingMap {
+	return chordsWhere((entry) => entry.menu !== true);
+}
+
+/**
+ * Every chord the sheet prints, menu rows included.
+ *
+ * A rebind may not take one of these: the menu would answer it before the window, so the in-app
+ * command would look bound and never fire. That is why the conflict set is wider than the set the
+ * store answers.
+ */
+export function documentedChords(): KeybindingMap {
+	return chordsWhere(() => true);
+}
+
+/** The first documented chord per action, for the rows the caller keeps. */
+function chordsWhere(keep: (entry: ShortcutEntry) => boolean): KeybindingMap {
 	const map: KeybindingMap = {};
 	for (const group of SHORTCUT_GROUPS) {
 		for (const entry of group.entries) {
+			if (!keep(entry)) continue;
 			const chord = normalizeChord(entry.keys);
 			if (chord === null) continue;
-			/* A repeated action keeps its first documented chord; the sheet shows both rows. */
+			/* An action with two documented chords keeps the first; both rows render the resolved
+			   chord, so a rebind replaces the pair rather than half of it. */
 			if (!(entry.action in map)) map[entry.action] = chord;
 		}
 	}

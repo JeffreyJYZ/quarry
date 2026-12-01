@@ -34,19 +34,40 @@ impl LspState {
             }
             crate::logging::lsp_exited(&root, "stopped (app exit)");
         }
+        self.owners.clear();
     }
 }
 
 #[tauri::command]
-pub async fn stop_lsp(state: State<'_, LspState>, root: String) -> Result<(), String> {
-    let session = lock(&state.sessions).remove(&root);
-    let Some(session) = session else {
-        return Ok(());
-    };
-
-    lock(&session).stop();
-    crate::logging::lsp_exited(&root, "stopped");
+pub async fn stop_lsp(
+    state: State<'_, LspState>,
+    root: String,
+    owner: Option<String>,
+) -> Result<(), String> {
+    let owner = owner.unwrap_or_else(|| MAIN_OWNER.to_string());
+    release_session(&state, &root, &owner);
     Ok(())
+}
+
+/// Release one window's hold on a session, stopping the server only when nobody else holds it.
+///
+/// Returns whether the server was stopped. A window that never claimed the key stopped nothing,
+/// which is what keeps one window's teardown from killing the server another is reading.
+pub fn release_session(state: &LspState, key: &str, owner: &str) -> bool {
+    let Some(remaining) = state.owners.release(key, owner) else {
+        return false;
+    };
+    if remaining > 0 {
+        return false;
+    }
+
+    let session = lock(&state.sessions).remove(key);
+    let Some(session) = session else {
+        return false;
+    };
+    lock(&session).stop();
+    crate::logging::lsp_exited(key, "stopped");
+    true
 }
 
 #[tauri::command]

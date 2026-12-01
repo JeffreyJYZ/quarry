@@ -13,16 +13,16 @@ import {
 } from "@/lib/keybindings/model";
 
 /**
- * A map whose entries all parsed; anything else falls back to the documented chord.
+ * A map of the overrides the file holds, so an untouched command falls back to its documented chord.
  *
  * `UNBOUND` survives, because a cleared row is a decision the user made, not a malformed value.
  */
 export function normalizeKeybindings(input: unknown): KeybindingMap {
 	const defaults = defaultKeybindings();
-	if (typeof input !== "object" || input === null || Array.isArray(input)) return defaults;
-	const map: KeybindingMap = { ...defaults };
+	if (typeof input !== "object" || input === null || Array.isArray(input)) return {};
+	const map: KeybindingMap = {};
 	for (const [action, value] of Object.entries(input as Record<string, unknown>)) {
-		/* Only a command the sheet knows about can be rebound, and only to a real chord. */
+		/* Only a command the window reads can be rebound, and only to a real chord. */
 		if (!(action in defaults) || typeof value !== "string") continue;
 		if (value === UNBOUND) {
 			map[action] = UNBOUND;
@@ -45,12 +45,17 @@ export function effectiveChord(
 	return normalizeChord(fallback) ?? fallback.join("+");
 }
 
-/** Only the chords that differ from the documented ones, which is all the file needs to hold. */
+/**
+ * Only the chords that differ from the documented ones, which is all the file needs to hold.
+ *
+ * An entry is kept when the command answers something other than what the table documents for it,
+ * which also stores a cleared row and a command the table no longer lists.
+ */
 export function overridesOnly(bindings: KeybindingMap): KeybindingMap {
-	const defaults = defaultKeybindings();
+	const documented = defaultKeybindings();
 	const map: KeybindingMap = {};
 	for (const [action, chord] of Object.entries(bindings)) {
-		if (defaults[action] !== chord) map[action] = chord;
+		if (documented[action] !== chord) map[action] = chord;
 	}
 	return map;
 }
