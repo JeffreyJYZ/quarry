@@ -27,3 +27,11 @@ pub fn build_matcher(
         .build(query)
         .map_err(|error| format!("invalid search pattern: {error}"))
 }
+
+/// `rg --smart-case`: a pattern with an uppercase literal matches exactly, one without matches
+/// either case. Search applies it through `case_smart`; replace, which compiles with the `regex`
+/// crate so it can expand captures in the replacement, must derive the same flag or it rewrites
+/// files the search never listed.
+pub fn smart_case_insensitive(query: &str, case_sensitive: bool) -> bool {
+    !case_sensitive && !query.chars().any(char::is_uppercase)
+}
