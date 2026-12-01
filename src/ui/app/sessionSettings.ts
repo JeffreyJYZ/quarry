@@ -9,6 +9,8 @@ export type SessionSnapshot = {
 	activePath: string | null;
 	railCollapsed: boolean;
 	gitOpen: boolean;
+	terminalOpen: boolean;
+	disasmOpen: boolean;
 	panelOpen: boolean | null;
 	dockTab: DockTab;
 	runConfigurations: RunConfiguration[];
@@ -19,26 +21,18 @@ export type SessionSnapshot = {
 };
 
 /**
- * The settings file written for a snapshot.
+ * The *user-wide* half of the snapshot, for the file every window shares.
  *
- * Kept apart from the hook so it can be tested for the one mistake this mapping makes easy: a field the
- * shell restores but never writes back. `newProjectParent` was in the snapshot, in the signature and in
- * the restore path, and missing here — so the New Project dialog's folder was remembered by nothing and
- * reset to empty on every launch.
+ * The window's own project, tabs and panels are deliberately absent: they belong to one window and
+ * go through that window's entry instead. Writing them here as well would leave the last window to
+ * save in charge of what every window restores, which is exactly the bug this split removes.
  */
-export function settingsFromSnapshot(snapshot: SessionSnapshot): Settings {
+export function settingsFromSnapshot(snapshot: SessionSnapshot): Partial<Settings> {
 	return {
-		lastRoot: snapshot.project?.root ?? null,
-		openFiles: snapshot.buffers.map((buffer) => buffer.path),
-		activeFile: snapshot.activePath,
-		railCollapsed: snapshot.railCollapsed,
-		gitOpen: snapshot.gitOpen,
-		dockTab: snapshot.dockTab as Settings["dockTab"],
-		dockExpanded: snapshot.panelOpen,
+		recentFiles: snapshot.recentFiles,
+		newProjectParent: snapshot.newProjectParent,
 		runConfigurations: snapshot.runConfigurations,
 		runForms: snapshot.runForms,
 		preferences: snapshot.preferences,
-		recentFiles: snapshot.recentFiles,
-		newProjectParent: snapshot.newProjectParent,
 	};
 }

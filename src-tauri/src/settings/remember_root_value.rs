@@ -27,12 +27,16 @@ pub fn remember_root_value(settings: &mut Settings, root: String) -> Result<Vec<
 
 #[tauri::command]
 pub fn remember_root(app: AppHandle, root: String) -> Result<Vec<String>, String> {
-    // A file that failed to read is already kept as `.bad`, so this build starts from defaults
-    // rather than refusing to remember the root the user just picked.
-    let mut settings = read_settings(app.clone())
-        .map(|read| read.settings)
-        .unwrap_or_default();
-    let list = remember_root_value(&mut settings, root)?;
-    write_settings(app, settings)?;
-    Ok(list)
+    exclusive(|| {
+        // A file that failed to read is already kept as `.bad`, so this build starts from defaults
+        // rather than refusing to remember the root the user just picked.
+        let mut settings = read_settings(app.clone())
+            .map(|read| read.settings)
+            .unwrap_or_default();
+        let list = remember_root_value(&mut settings, root)?;
+        // This path owns the recent-roots list only: a debounced session save from another window may
+        // have landed since the read above, and its windows and preferences must survive this write.
+        persist(&app, settings, FieldOwner::RecentRoots)?;
+        Ok(list)
+    })
 }

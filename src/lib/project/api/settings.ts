@@ -59,6 +59,20 @@ export function settingsForWrite(preserved: Record<string, unknown>, known: Sett
 	return { ...preserved, ...known };
 }
 
+/**
+ * The user-wide fields of a snapshot, spread over what the file already held.
+ *
+ * The window's own project, tabs and panels are deliberately absent: they belong to one window and
+ * go through that window's entry instead. Writing them here too would leave the last window to save
+ * in charge of what every window restores.
+ */
+export function userWideFor(
+	preserved: Record<string, unknown>,
+	known: Partial<Settings>,
+): Settings {
+	return { ...preserved, ...known } as Settings;
+}
+
 export function rememberRoot(root: string): Promise<string[]> {
 	return invoke<string[]>("remember_root", { root });
 }

@@ -22,6 +22,8 @@ export function snapshotSignature(snapshot: SessionSnapshot | null): string {
 		JSON.stringify(snapshot.runForms),
 		snapshot.railCollapsed ? "1" : "0",
 		snapshot.gitOpen ? "1" : "0",
+		snapshot.terminalOpen ? "1" : "0",
+		snapshot.disasmOpen ? "1" : "0",
 		String(snapshot.panelOpen),
 		snapshot.dockTab,
 		snapshot.newProjectParent,

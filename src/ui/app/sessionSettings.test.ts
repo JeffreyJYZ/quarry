@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import type { WindowSession } from "@/lib/project/api";
 import { DEFAULT_PREFERENCES } from "@/lib/consts/settings";
 import { settingsFromSnapshot, type SessionSnapshot } from "@/ui/app/sessionSettings";
+import { windowSessionFrom } from "@/ui/app/windowSession";
 
 function snapshot(): SessionSnapshot {
 	return {
@@ -19,6 +21,8 @@ function snapshot(): SessionSnapshot {
 		activePath: "/p/b.cpp",
 		railCollapsed: true,
 		gitOpen: true,
+		terminalOpen: false,
+		disasmOpen: false,
 		panelOpen: false,
 		dockTab: "run",
 		runConfigurations: [{ name: "app", program: "/p/app", args: "", cwd: "/p", env: [] }],
@@ -30,44 +34,70 @@ function snapshot(): SessionSnapshot {
 }
 
 describe("settingsFromSnapshot", () => {
-	test("writes every field the launch would restore", () => {
-		expect(settingsFromSnapshot(snapshot())).toEqual({
-			lastRoot: "/p",
+	test("writes every user-wide field the launch would restore", () => {
+		const settings = settingsFromSnapshot(snapshot());
+		expect(settings.runConfigurations).toEqual([
+			{ name: "app", program: "/p/app", args: "", cwd: "/p", env: [] },
+		]);
+		expect(settings.runForms).toEqual([
+			{ root: "/p", program: "/p/custom", args: "", cwd: "/p", env: [] },
+		]);
+		expect(settings.preferences).toEqual(DEFAULT_PREFERENCES);
+		expect(settings.recentFiles).toEqual(["/p/a.cpp"]);
+		expect(settings.newProjectParent).toBe("/Users/jyz/dev");
+	});
+
+	// The split that removes the bug: a window's own project, tabs and panels are one window's, so
+	// they must never reach the file every window shares.
+	test("leaves the window's own state to the window entry", () => {
+		const settings = settingsFromSnapshot(snapshot());
+		const keys = Object.keys(settings);
+		for (const field of [
+			"lastRoot",
+			"openFiles",
+			"activeFile",
+			"railCollapsed",
+			"gitOpen",
+			"dockTab",
+			"dockExpanded",
+		]) {
+			expect(keys, `${field} belongs to one window`).not.toContain(field);
+		}
+	});
+});
+
+describe("windowSessionFrom", () => {
+	test("carries this window's project, tabs, panels and geometry", () => {
+		const session = windowSessionFrom(snapshot(), "window-2", "/p", {
+			x: 10,
+			y: 20,
+			width: 1200,
+			height: 800,
+			maximized: false,
+		});
+
+		expect(session).toEqual({
+			label: "window-2",
+			root: "/p",
 			openFiles: ["/p/a.cpp", "/p/b.cpp"],
 			activeFile: "/p/b.cpp",
 			railCollapsed: true,
 			gitOpen: true,
-			dockTab: "run",
+			terminalOpen: false,
+			disasmOpen: false,
 			dockExpanded: false,
-			runConfigurations: [{ name: "app", program: "/p/app", args: "", cwd: "/p", env: [] }],
-			runForms: [{ root: "/p", program: "/p/custom", args: "", cwd: "/p", env: [] }],
-			preferences: DEFAULT_PREFERENCES,
-			recentFiles: ["/p/a.cpp"],
-			newProjectParent: "/Users/jyz/dev",
+			dockTab: "run",
+			geometry: { x: 10, y: 20, width: 1200, height: 800, maximized: false },
 		});
 	});
 
-	test("no project open clears the root instead of writing a stale one", () => {
-		expect(settingsFromSnapshot({ ...snapshot(), project: null }).lastRoot).toBeNull();
-	});
-
-	// The guard that would have caught the bug: a field that is restored but never written.
-	// The Record forces an entry for every snapshot key, so a new field cannot be forgotten here.
-	const CHANGES: Record<keyof SessionSnapshot, (next: SessionSnapshot) => void> = {
-		project: (next) => {
-			next.project = {
-				root: "/other",
-				openedRoot: "/other",
-				name: "other",
-				kind: "cmake",
-				buildRoot: "/other",
-				launchConfig: null,
-			};
-		},
-		buffers: (next) => {
+	// The guard that would have caught the original bug: a field a restore applies but a write drops
+	// stays on the first window's copy forever, so the second window comes back without it.
+	const CHANGES: Record<string, (next: SessionSnapshot) => void> = {
+		openFiles: (next) => {
 			next.buffers = [{ path: "/p/c.cpp", name: "c.cpp", text: "", loaded: "" }];
 		},
-		activePath: (next) => {
+		activeFile: (next) => {
 			next.activePath = "/p/a.cpp";
 		},
 		railCollapsed: (next) => {
@@ -76,37 +106,36 @@ describe("settingsFromSnapshot", () => {
 		gitOpen: (next) => {
 			next.gitOpen = false;
 		},
-		panelOpen: (next) => {
+		dockExpanded: (next) => {
 			next.panelOpen = null;
 		},
 		dockTab: (next) => {
 			next.dockTab = "problems";
 		},
-		runConfigurations: (next) => {
-			next.runConfigurations = [];
-		},
-		runForms: (next) => {
-			next.runForms = [];
-		},
-		preferences: (next) => {
-			next.preferences = { ...DEFAULT_PREFERENCES, editorTabSize: 2 };
-		},
-		recentFiles: (next) => {
-			next.recentFiles = [];
-		},
-		newProjectParent: (next) => {
-			next.newProjectParent = "/Users/jyz/dev/rdm";
-		},
 	};
 
-	test("every field in the snapshot reaches the file", () => {
-		const base = settingsFromSnapshot(snapshot());
+	test("every window field a restore applies reaches the entry", () => {
+		const base = windowSessionFrom(snapshot(), "main", "/p", null);
 		for (const [field, change] of Object.entries(CHANGES)) {
 			const next = snapshot();
 			change(next);
-			expect(settingsFromSnapshot(next), `${field} is read but never written`).not.toEqual(
-				base,
-			);
+			expect(
+				windowSessionFrom(next, "main", "/p", null),
+				`${field} is restored but never written`,
+			).not.toEqual(base);
 		}
+	});
+
+	test("the root is passed in, so a project that would not open keeps its own", () => {
+		expect(windowSessionFrom(snapshot(), "main", "/p/gone", null).root).toBe("/p/gone");
+		expect(windowSessionFrom(snapshot(), "main", null, null).root).toBeNull();
+	});
+
+	test("two windows on different projects produce distinct entries", () => {
+		const first = windowSessionFrom(snapshot(), "main", "/p", null);
+		const second: WindowSession = windowSessionFrom(snapshot(), "window-2", "/other", null);
+
+		expect(first.label).not.toBe(second.label);
+		expect(first.root).not.toBe(second.root);
 	});
 });

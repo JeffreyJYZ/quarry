@@ -1,5 +1,6 @@
 mod atomic_write;
 mod bookmarks;
+mod boot;
 mod build_task;
 mod dap;
 mod dock;
@@ -146,6 +147,10 @@ pub fn run() {
             test_task::run_test,
             settings::read_settings,
             settings::write_settings,
+            settings::read_window_sessions,
+            settings::read_window_session,
+            settings::write_window_session,
+            settings::forget_window_session,
             bookmarks::list_bookmarks,
             bookmarks::toggle_bookmark,
             bookmarks::clear_bookmarks,
@@ -184,12 +189,7 @@ pub fn run() {
         .on_menu_event(|app, event| {
             menu::on_menu_event(app, event);
         })
-        .setup(|app| {
-            let menu = menu::build_menu(app.handle())?;
-            app.set_menu(menu)?;
-            dock::install_for(app.handle());
-            Ok(())
-        })
+        .setup(|app| boot::install(app))
         .build(tauri::generate_context!())
         .expect("error while building the application")
         .run(lifecycle::on_run_event);

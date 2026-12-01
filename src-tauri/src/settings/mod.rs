@@ -34,8 +34,37 @@ pub use settings_read::*;
 mod settings_core;
 pub use settings_core::*;
 
+mod settings_write;
+pub use settings_write::*;
+
 mod remember_root_value;
 pub use remember_root_value::*;
+
+mod window_geometry;
+pub use window_geometry::*;
+
+mod window_session;
+pub use window_session::*;
+
+mod window_list;
+pub use window_list::*;
+
+mod windows_tests;
+pub use windows_tests::*;
+mod panel_tests;
+pub use panel_tests::*;
+
+mod geometry_tests;
+pub use geometry_tests::*;
+
+mod closed_tests;
+pub use closed_tests::*;
+
+mod lock_tests;
+pub use lock_tests::*;
+
+mod write_tests;
+pub use write_tests::*;
 
 mod tests_1;
 pub use tests_1::*;

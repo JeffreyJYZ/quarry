@@ -1,16 +1,22 @@
 import { useEffect, useRef } from "react";
-import { readSettings, readTextFile, settingsForWrite, writeSettings } from "@/lib/project/api";
-import { type FileBuffer, encodingLabel, isLegacyEncoding } from "@/lib/project/buffer";
-import { fileName } from "@/lib/project/paths";
-import { normalizePreferences } from "@/lib/settings/model";
-import { describeError } from "@/lib/project/errors";
+import {
+	currentWindowLabel,
+	readWindowSession,
+	writeWindowSession,
+	type WindowSession,
+} from "@/lib/project/api";
 import type { Settings } from "@/lib/project/api";
-import { settingsFromSnapshot, type SessionSnapshot } from "@/ui/app/sessionSettings";
+import type { ProjectInfo, RunConfiguration, RunFormEntry } from "@/lib/project/api";
+import type { FileBuffer } from "@/lib/project/buffer";
+import { describeError } from "@/lib/project/errors";
+import type { SessionSnapshot } from "@/ui/app/sessionSettings";
 import type { DockTab } from "@/ui/tests/TestsDock";
 import { isDockTab } from "@/ui/tests/parts";
-import type { ProjectInfo, RunConfiguration, RunFormEntry } from "@/lib/project/api";
+import { restoreWindow } from "@/ui/app/sessionRestore";
+import { readUserWide, writeUserWide } from "@/ui/app/sessionUserWide";
 import { snapshotSignature } from "@/ui/app/sessionSignature";
-import { openProject } from "@/lib/project/api";
+import { currentGeometry } from "@/ui/app/windowGeometry";
+import { windowSessionFrom } from "@/ui/app/windowSession";
 
 export type { SessionSnapshot };
 
@@ -21,6 +27,8 @@ export type SessionSetters = {
 	onPreferences: (value: Settings["preferences"]) => void;
 	onRailCollapsed: (value: boolean) => void;
 	onGitOpen: (value: boolean) => void;
+	onTerminalOpen: (value: boolean) => void;
+	onDisasmOpen: (value: boolean) => void;
 	onPanelOpen: (value: boolean | null) => void;
 	onRecentRoots: (value: string[]) => void;
 	onRecentFiles: (value: string[]) => void;
@@ -35,10 +43,12 @@ export type SessionSetters = {
 };
 
 /**
- * Restores the last session on launch and writes the current one back.
+ * Restores this window's session on launch and writes it back.
  *
- * The restore runs once; the write is debounced and also fires when the window is hidden, so a
- * quit that skips React's cleanup still lands the last state on disk.
+ * The file holds two things: user-wide fields, which any window may save, and one entry per window
+ * for the project, tabs, panels and geometry each window owns. The backend keeps every window entry
+ * a save did not own, so a second window saving cannot delete the first one's entry — which is what
+ * made only one window come back before this existed.
  */
 export function useSessionPersistence(options: {
 	snapshotRef: React.RefObject<SessionSnapshot>;
@@ -47,92 +57,21 @@ export function useSessionPersistence(options: {
 	const { snapshotRef, setters } = options;
 	const restoredRef = useRef(false);
 	const preserved = useRef<Record<string, unknown>>({});
+	const label = useRef(currentWindowLabel());
+	/** The root a restore failed on, so its record is kept rather than erased by the next save. */
+	const failedRoot = useRef<string | null>(null);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the setters are stable dispatch functions
 	useEffect(() => {
 		let cancelled = false;
+		const isCancelled = () => cancelled;
 		void (async () => {
 			try {
-				// A repaired file reports through the one notice channel; the snapshot stays a Settings.
-				const settings = await readSettings((message) => setters.onNotice(message));
+				preserved.current = await readUserWide(setters);
 				if (cancelled) return;
-				preserved.current = settings;
-				setters.onPreferences(normalizePreferences(settings.preferences));
-				setters.onRailCollapsed(settings.railCollapsed ?? false);
-				setters.onGitOpen(settings.gitOpen ?? false);
-				setters.onPanelOpen(settings.dockExpanded ?? null);
-				setters.onRecentRoots(settings.recentRoots ?? []);
-				setters.onRecentFiles(settings.recentFiles ?? []);
-				setters.onNewProjectParent(settings.newProjectParent ?? "");
-				setters.onRunConfigurations(settings.runConfigurations ?? []);
-				setters.onRunForms(settings.runForms ?? []);
-				const storedTab = settings.dockTab;
-				setters.onDockTab(isDockTab(storedTab) ? storedTab : "problems");
-				if (settings.lastRoot === null) return;
-				try {
-					const next = await openProject(settings.lastRoot);
-					if (cancelled) return;
-					setters.onProject(next);
-					setters.onBuffers(() => []);
-					setters.onActivePath(null);
-					/** Tabs a read did not give back, named with the reason: a silent skip loses work. */
-					const unreadable: string[] = [];
-					/** Restored tabs that are not UTF-8, so the run is not silent about a legacy file. */
-					const legacy: string[] = [];
-					for (const path of settings.openFiles) {
-						if (cancelled) return;
-						const name = fileName(path);
-						try {
-							const file = await readTextFile(path);
-							if (cancelled) return;
-							setters.onBuffers((current) =>
-								current.some((buffer) => buffer.path === path)
-									? current
-									: [
-											...current,
-											{
-												path,
-												name,
-												text: file.text,
-												loaded: file.text,
-												encoding: file.encoding,
-											},
-										],
-							);
-							if (isLegacyEncoding(file.encoding))
-								legacy.push(`${name} (${encodingLabel(file.encoding)})`);
-						} catch (error) {
-							unreadable.push(`${name}: ${describeError(error)}`);
-						}
-					}
-					if (cancelled) return;
-					if (unreadable.length > 0) {
-						const tabs = unreadable.length === 1 ? "tab" : "tabs";
-						setters.onNotice(
-							`could not reopen ${unreadable.length} ${tabs}: ${unreadable.join("; ")}`,
-						);
-					} else if (legacy.length > 0) {
-						setters.onNotice(`reopened not as UTF-8: ${legacy.join(", ")}`);
-					}
-					if (
-						settings.activeFile !== null &&
-						settings.openFiles.includes(settings.activeFile)
-					) {
-						setters.onActivePath(settings.activeFile);
-					}
-				} catch {
-					try {
-						await writeSettings(
-							settingsForWrite(preserved.current, {
-								lastRoot: null,
-								openFiles: [],
-								activeFile: null,
-							}),
-						);
-					} catch {
-						/* a settings file that cannot be rewritten is not worth a notice */
-					}
-				}
+				const session = await readWindowSession(label.current);
+				if (cancelled) return;
+				failedRoot.current = await restoreThisWindow(session, setters, isCancelled);
 			} catch (error) {
 				if (!cancelled) setters.onNotice(describeError(error));
 			} finally {
@@ -148,10 +87,18 @@ export function useSessionPersistence(options: {
 		if (!restoredRef.current) return;
 		const snapshot = snapshotRef.current;
 		if (snapshot === null) return;
-		const settings: Settings = settingsFromSnapshot(snapshot);
-		void writeSettings(settingsForWrite(preserved.current, settings)).catch(() => {
-			/* a failed write is retried by the next change */
-		});
+		// A project that would not open is not an empty project: rewriting its root as null would
+		// delete the record the user needs when the folder comes back.
+		const root = rootForWrite(snapshot, failedRoot.current);
+		void (async () => {
+			const geometry = await currentGeometry();
+			// The user-wide save and this window's entry are independent, so one failing must not
+			// stop the other from landing.
+			await Promise.allSettled([
+				writeWindowSession(windowSessionFrom(snapshot, label.current, root, geometry)),
+				writeUserWide(preserved.current, snapshot),
+			]);
+		})();
 	};
 
 	// Debounced because typing moves the caret and the buffer on every keystroke.
@@ -181,4 +128,46 @@ export function useSessionPersistence(options: {
 	}, []);
 
 	return { restoredRef, preserved };
+}
+
+/**
+ * Apply one window's entry to the shell that is opening.
+ *
+ * A window with no entry has never recorded itself — a second window opened for the first time — so
+ * it opens empty rather than adopting the first window's project, which would show work the user did
+ * not open in this window.
+ */
+async function restoreThisWindow(
+	session: WindowSession | null,
+	setters: SessionSetters,
+	isCancelled: () => boolean,
+): Promise<string | null> {
+	if (session === null) return null;
+	setters.onRailCollapsed(session.railCollapsed);
+	setters.onGitOpen(session.gitOpen);
+	setters.onTerminalOpen(session.terminalOpen);
+	setters.onDisasmOpen(session.disasmOpen);
+	setters.onPanelOpen(session.dockExpanded);
+	setters.onDockTab(isDockTab(session.dockTab) ? session.dockTab : "problems");
+	const result = await restoreWindow(
+		session,
+		{
+			onProject: setters.onProject,
+			onBuffers: setters.onBuffers,
+			onActivePath: setters.onActivePath,
+		},
+		isCancelled,
+	);
+	for (const notice of result.notices) setters.onNotice(notice);
+	return result.failedRoot;
+}
+
+/**
+ * The root a write should record when the project itself never opened.
+ *
+ * `null` for a window that genuinely had no project, and the failed root otherwise, so the entry
+ * keeps it until the folder comes back rather than being erased by the ordinary save.
+ */
+function rootForWrite(snapshot: SessionSnapshot, failedRoot: string | null): string | null {
+	return snapshot.project?.root ?? failedRoot;
 }
