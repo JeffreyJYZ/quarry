@@ -144,18 +144,27 @@ pub fn build_menu(app: &AppHandle) -> Result<tauri::menu::Menu<tauri::Wry>, taur
         .build()?;
 
     // Window
+    //
+    // The id is load-bearing: `App::set_menu` hands AppKit a submenu as `NSApp.windowsMenu` only
+    // when it finds one under `WINDOW_SUBMENU_ID`, and that registration is what makes this a real
+    // Window menu — AppKit keeps the app's window list in it and resolves `bring_all_to_front`
+    // against it. `Cmd+`` stays with the system, so no row here claims that chord: a row wearing it
+    // would take the chord back and swallow the gesture, which is the bug this plan removed.
     let minimize = PredefinedMenuItem::minimize(app, None)?;
     let zoom = PredefinedMenuItem::maximize(app, None)?;
+    let bring_all_to_front = PredefinedMenuItem::bring_all_to_front(app, None)?;
     let reveal_active_file =
         MenuItemBuilder::with_id("reveal-active-file", "Reveal active file in explorer")
             .accelerator("CmdOrCtrl+Shift+E")
             .build(app)?;
 
-    let window_sub = SubmenuBuilder::new(app, "Window")
+    let window_sub = SubmenuBuilder::with_id(app, tauri::menu::WINDOW_SUBMENU_ID, "Window")
         .item(&minimize)
         .item(&zoom)
         .separator()
         .item(&reveal_active_file)
+        .separator()
+        .item(&bring_all_to_front)
         .build()?;
 
     // Help
