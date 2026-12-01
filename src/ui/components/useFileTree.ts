@@ -2,11 +2,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useReveal } from "./useReveal";
 import { type FileEntry, listDir } from "@/lib/project/api";
 import { describeError } from "@/lib/project/errors";
-import { createDir, createFile, deletePath, renamePath } from "@/lib/project/fileOps";
-import { parentDir } from "@/lib/project/paths";
+import { revealPath } from "@/lib/project/reveal";
+import { type TreeMenuRow, type TreeMenuTarget, targetDir } from "./treeMenu";
 import { planToggle } from "@/lib/tree/toggle";
+import { useTreeMutations } from "./useTreeMutations";
 import { useWatchRefresh } from "./useWatchRefresh";
 import type { DirState, EditState, FileTreeProps } from "./FileTreeTypes";
+
+export type TreeAction = "new-file" | "new-folder" | "rename" | "delete" | "reveal" | "open";
+
+/** The action a menu row stands for, so the menu and the hook share one vocabulary. */
+export function actionOf(row: TreeMenuRow): TreeAction {
+	return row.kind === "create" ? row.action : row.kind;
+}
 
 export function useFileTree({
 	root,
@@ -23,8 +31,6 @@ export function useFileTree({
 	const [dirs, setDirs] = useState<Record<string, DirState>>({});
 	const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
 	const [highlightedPath, setHighlightedPath] = useState<string | null>(null);
-	const [editing, setEditing] = useState<EditState | null>(null);
-	const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
 	const pending = useRef<Set<string>>(new Set());
 	const settled = useRef<Set<string>>(new Set());
 	const promises = useRef<Map<string, Promise<void>>>(new Map());
@@ -105,71 +111,52 @@ export function useFileTree({
 		[onOpenFile],
 	);
 
+	const {
+		editing,
+		deleteConfirm,
+		createdPath,
+		setCreatedPath,
+		setEditing,
+		setDeleteConfirm,
+		commitEdit,
+		confirmDelete,
+	} = useTreeMutations({ root, refreshDir, openFile, onFileRenamed, onFileDeleted, onNotice });
+
+	/** Opens the create field in `dir`, expanding it first so the field has a row to sit on. */
+	const startCreate = useCallback(
+		(dir: string, kind: EditState["kind"]) => {
+			setExpanded((current) => new Set(current).add(dir));
+			const label = kind === "create-file" ? "new file" : "new folder";
+			void load(dir).catch((error: unknown) => {
+				onNotice?.(`${label} failed: ${describeError(error)}`);
+			});
+			setEditing({ kind, parent: dir } as EditState);
+		},
+		[load, setEditing, onNotice],
+	);
+
 	const handleAction = useCallback(
-		(entry: FileEntry, action: "new-file" | "new-folder" | "rename" | "delete") => {
+		(target: TreeMenuTarget, action: TreeAction) => {
+			const path = target.kind === "root" ? null : target.entry.path;
 			if (action === "new-file") {
-				setExpanded((current) => new Set(current).add(entry.path));
-				void load(entry.path).catch((error: unknown) => {
-					onNotice?.(`new file failed: ${describeError(error)}`);
-				});
-				setEditing({ kind: "create-file", parent: entry.path });
+				startCreate(targetDir(target), "create-file");
 			} else if (action === "new-folder") {
-				setExpanded((current) => new Set(current).add(entry.path));
-				void load(entry.path).catch((error: unknown) => {
-					onNotice?.(`new folder failed: ${describeError(error)}`);
-				});
-				setEditing({ kind: "create-dir", parent: entry.path });
+				startCreate(targetDir(target), "create-dir");
 			} else if (action === "rename") {
-				setEditing({ kind: "rename", target: entry.path });
+				if (path !== null) setEditing({ kind: "rename", target: path });
 			} else if (action === "delete") {
-				setDeleteConfirm(entry.path);
-			}
-		},
-		[load, onNotice],
-	);
-
-	const commitEdit = useCallback(
-		async (targetOrParent: string, name: string, kind: EditState["kind"]) => {
-			if (name === "") {
-				setEditing(null);
-				return;
-			}
-			try {
-				if (kind === "create-file") {
-					await createFile(root, targetOrParent, name);
-					refreshDir(targetOrParent);
-				} else if (kind === "create-dir") {
-					await createDir(root, targetOrParent, name);
-					refreshDir(targetOrParent);
-				} else if (kind === "rename") {
-					const newPath = await renamePath(root, targetOrParent, name);
-					refreshDir(parentDir(targetOrParent) ?? root);
-					onFileRenamed?.(targetOrParent, newPath);
+				if (path !== null) setDeleteConfirm(path);
+			} else if (action === "reveal") {
+				if (path !== null) {
+					void revealPath(path).catch((error: unknown) => {
+						onNotice?.(describeError(error));
+					});
 				}
-			} catch (error) {
-				onNotice?.(describeError(error));
-			} finally {
-				setEditing(null);
+			} else if (target.kind === "row" && !target.entry.isDir) {
+				openFile(target.entry);
 			}
 		},
-		[root, refreshDir, onFileRenamed, onNotice],
-	);
-
-	const confirmDelete = useCallback(
-		async (path: string) => {
-			setDeleteConfirm(null);
-			try {
-				await deletePath(root, path);
-				refreshDir(parentDir(path) ?? root);
-				onFileDeleted?.(path);
-			} catch (error) {
-				onNotice?.(describeError(error));
-				// The delete failed, so the row is still there: read the directory again rather than
-				// leaving a listing that never learns the file survived.
-				refreshDir(parentDir(path) ?? root);
-			}
-		},
-		[root, refreshDir, onFileDeleted, onNotice],
+		[startCreate, openFile, setEditing, setDeleteConfirm, onNotice],
 	);
 
 	useReveal(root, activePath, revealToken, load, setExpanded, setHighlightedPath, highlightTimer);
@@ -187,6 +174,8 @@ export function useFileTree({
 		highlightedPath,
 		editing,
 		deleteConfirm,
+		createdPath,
+		setCreatedPath,
 		load,
 		toggle,
 		openFile,

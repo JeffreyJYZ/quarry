@@ -1,48 +1,34 @@
-import type { FileEntry } from "@/lib/project/api";
 import ContextMenu, { type MenuItem } from "./ContextMenu";
-
-export type TreeAction = "new-file" | "new-folder" | "rename" | "delete";
+import { type TreeMenuRow, type TreeMenuTarget, treeMenuRows } from "./treeMenu";
 
 /**
  * The file tree's right-click menu.
  *
- * These actions used to be four icon buttons on every row; the row is quieter now, and the same
- * actions sit here for whichever entry was clicked.
+ * The rows come from `treeMenuRows`, because what is on offer depends on the target: the empty space
+ * below the tree is the project root, which can be created in but not renamed or deleted.
  */
 export default function TreeContextMenu({
-	entry,
+	target,
 	x,
 	y,
-	onOpen,
-	onSelect,
+	onAction,
 	onRestartLsp,
 	onClose,
 }: {
-	entry: FileEntry;
+	target: TreeMenuTarget;
 	x: number;
 	y: number;
-	onOpen: (entry: FileEntry) => void;
-	onSelect: (entry: FileEntry, action: TreeAction) => void;
+	onAction: (row: TreeMenuRow) => void;
 	onRestartLsp?: () => void;
 	onClose: () => void;
 }) {
-	const items: MenuItem[] = [];
-	if (!entry.isDir) {
-		items.push({ label: "Open", onSelect: () => onOpen(entry) });
-	}
-	if (entry.isDir) {
-		items.push(
-			{ label: "New file", onSelect: () => onSelect(entry, "new-file") },
-			{ label: "New folder", onSelect: () => onSelect(entry, "new-folder") },
-		);
-	}
-	items.push({
-		label: "Rename",
-		separated: items.length > 0,
-		onSelect: () => onSelect(entry, "rename"),
-	});
-	items.push({ label: "Delete", danger: true, onSelect: () => onSelect(entry, "delete") });
-	if (onRestartLsp !== undefined) {
+	const items: MenuItem[] = treeMenuRows(target).map((row, index) => ({
+		label: row.label,
+		danger: row.kind === "delete",
+		separated: row.kind === "rename" && index > 0,
+		onSelect: () => onAction(row),
+	}));
+	if (onRestartLsp !== undefined && target.kind === "row") {
 		items.push({ label: "Restart language server", separated: true, onSelect: onRestartLsp });
 	}
 

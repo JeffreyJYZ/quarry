@@ -1,12 +1,16 @@
 import "@/test/dom";
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import * as realApi from "@/lib/project/api";
 
 const opened: string[] = [];
 const closed: string[] = [];
 
-// No real PTY: a restart's chosen cwd is the only thing under test.
+// No real PTY: a restart's chosen cwd is the only thing under test. Everything else keeps the real
+// module, because `mock.module` is process-wide and a stubbed `listDir` would empty the file tree for
+// whatever test file shares this worker.
 mock.module("@/lib/project/api", () => ({
+	...realApi,
 	ptyOpen: async (cwd: string) => {
 		opened.push(cwd);
 		return { id: `pty:${cwd}`, pid: opened.length };
@@ -14,7 +18,6 @@ mock.module("@/lib/project/api", () => ({
 	ptyClose: async (id: string) => {
 		closed.push(id);
 	},
-	listDir: async () => [],
 }));
 
 import { emptySession } from "@/lib/terminal/sessions";
