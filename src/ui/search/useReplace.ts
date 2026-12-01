@@ -2,18 +2,18 @@ import { useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import type { SearchReport } from "@/lib/project/api";
 import type { FileBuffer } from "@/lib/project/buffer";
-import { describeError } from "@/lib/project/errors";
-import { dirtyReplaceMessage, dirtyReplaceTargets } from "@/lib/search/dirty";
 import {
 	buildPreview,
-	isPreviewStale,
 	type PreviewSnapshot,
 	previewFlags,
 	type SearchOptions,
-	searchFlags,
-	transformQuery,
 } from "@/lib/search/model";
-import { replaceProject } from "@/lib/project/api";
+import {
+	replaceAllAction,
+	replaceFileAction,
+	replaceOneAction,
+	type ReplaceContext,
+} from "./replaceActions";
 
 export type SearchReplace = {
 	showReplace: boolean;
@@ -24,6 +24,10 @@ export type SearchReplace = {
 	replaceSummary: string | null;
 	doPreview: () => void;
 	doReplaceAll: () => Promise<void>;
+	/** Replace one row's occurrence, then let the caller refresh the rows it came from. */
+	doReplaceOne: (path: string, line: number, column: number) => Promise<void>;
+	/** Replace every occurrence inside one file, leaving every other file alone. */
+	doReplaceFile: (path: string) => Promise<void>;
 };
 
 export function useReplace({
@@ -33,6 +37,7 @@ export function useReplace({
 	options,
 	buffers,
 	onFilesReplaced,
+	onReplaced,
 	setBusy,
 	setError,
 }: {
@@ -49,6 +54,8 @@ export function useReplace({
 	 * undoing it — the one data-loss path in find-and-replace.
 	 */
 	onFilesReplaced?: (paths: string[]) => void;
+	/** Called after every replace, so the palette re-runs the query it listed. */
+	onReplaced?: () => Promise<void> | void;
 	setBusy: Dispatch<SetStateAction<boolean>>;
 	setError: Dispatch<SetStateAction<string | null>>;
 }): SearchReplace {
@@ -77,64 +84,28 @@ export function useReplace({
 		setReplaceSummary(null);
 	};
 
-	const doReplaceAll = async () => {
-		if (isPreviewStale(preview, trimmed, replacement, previewFlags(options))) {
-			setError("preview is stale: run preview again before replacing");
-			return;
-		}
-		// The backend rewrites files straight from disk, so a dirty tab would be clobbered before
-		// its text ever reached the disk. Refuse the whole replace and name every file at risk.
-		const blocked = dirtyReplaceTargets(
-			buffers,
-			(report?.matches ?? []).map((match) => match.path),
-		);
-		if (blocked.length > 0) {
-			setError(dirtyReplaceMessage(blocked));
-			return;
-		}
-		const flags = searchFlags(options);
-		// The backend owns regex parsing, so an invalid pattern is refused when it compiles. The
-		// palette says so up front instead of sending a query that can only fail.
-		if (options.regex || options.wholeWord) {
-			try {
-				new RegExp(transformQuery(trimmed, options));
-			} catch {
-				setError("invalid regular expression");
-				return;
-			}
-		}
+	/** Report what landed, reload the rewritten files, then re-run the query. */
+	const finish = async (paths: string[], count: number, files: number, suffix = "") => {
+		setReplaceSummary(`${files} files changed, ${count} replacements made${suffix}`);
+		onFilesReplaced?.(paths);
+		await onReplaced?.();
+	};
 
-		setBusy(true);
-		setError(null);
-		try {
-			const res = await replaceProject(
-				root,
-				transformQuery(trimmed, options),
-				replacement,
-				flags.caseSensitive,
-				flags.fixedStrings,
-			);
-			const errPart = res.errors.length > 0 ? `; ${res.errors.length} errors` : "";
-			setReplaceSummary(
-				`${res.files_changed} files changed, ${res.replacements} replacements made${errPart}`,
-			);
-			if (res.errors.length > 0) {
-				setError(res.errors.join("; "));
-			}
-			// Disk now holds different text than the open tabs do. Take it immediately: the watcher's
-			// batch arrives a debounce later, and a keystroke in that window makes the tab a conflict,
-			// so the pre-replace text would win and the next save would revert the replacement.
-			if (res.files_changed > 0) {
-				const rewritten = [...new Set((report?.matches ?? []).map((match) => match.path))];
-				// The report is capped, so a replace that reached past the cap names only the files it
-				// listed; the watcher's batch is the backstop for the rest.
-				onFilesReplaced?.(rewritten);
-			}
-		} catch (failure) {
-			setError(describeError(failure));
-		} finally {
-			setBusy(false);
-		}
+	const ctx: ReplaceContext = {
+		root,
+		trimmed,
+		replacement,
+		options,
+		buffers,
+		report,
+		preview,
+		setBusy,
+		setError,
+		setSummary: setReplaceSummary,
+		finish,
+		refresh: async () => {
+			await onReplaced?.();
+		},
 	};
 
 	return {
@@ -145,6 +116,8 @@ export function useReplace({
 		preview,
 		replaceSummary,
 		doPreview,
-		doReplaceAll,
+		doReplaceAll: () => replaceAllAction(ctx),
+		doReplaceOne: (path, line, column) => replaceOneAction(ctx, path, line, column),
+		doReplaceFile: (path) => replaceFileAction(ctx, path),
 	};
 }

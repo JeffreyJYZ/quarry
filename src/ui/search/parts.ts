@@ -7,6 +7,9 @@ export const searchSession = {
 	regex: true,
 	wholeWord: false,
 	lastQuery: "",
+	/** Include/exclude glob patterns, one per line, kept so a filter survives a close. */
+	includeText: "",
+	excludeText: "",
 };
 
 export function invalidQuery(query: string, options: SearchOptions, wholeWord: boolean): boolean {

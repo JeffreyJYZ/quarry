@@ -1,22 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
-import { searchProject, type SearchReport } from "@/lib/project/api";
-import { describeError } from "@/lib/project/errors";
-import {
-	groupMatches,
-	type SearchGroup,
-	type SearchOptions,
-	type SearchRow,
-	searchFlags,
-	transformQuery,
-} from "@/lib/search/model";
-import { whenCurrent } from "@/lib/search/stale";
+import type { SearchReport } from "@/lib/project/api";
+import type { GlobFilter } from "@/lib/search/globs";
+import type { SearchGroup, SearchOptions, SearchRow } from "@/lib/search/model";
+import { rowsFor } from "@/lib/search/rows";
 import { invalidQuery, rowsAreStale, searchSession } from "./parts";
+import { useSearchRun } from "./useSearchRun";
 
 export type SearchQuery = {
 	query: string;
 	setQuery: Dispatch<SetStateAction<string>>;
 	report: SearchReport | null;
+	/** How many matches the backend returned before the glob filter narrowed them. */
+	unfiltered: number;
 	error: string | null;
 	setError: Dispatch<SetStateAction<string | null>>;
 	busy: boolean;
@@ -35,6 +31,8 @@ export type SearchQuery = {
 	listRef: RefObject<HTMLDivElement | null>;
 	move: (step: number) => void;
 	submit: () => void;
+	/** Re-run the query the listed rows came from, after the palette rewrote a file. */
+	refresh: () => Promise<void>;
 };
 
 export function useSearchQuery({
@@ -43,91 +41,42 @@ export function useSearchQuery({
 	onOpen,
 	options,
 	wholeWord,
+	filter,
 }: {
 	root: string;
 	initialQuery?: string;
 	onOpen: (path: string, line: number, column: number, text: string) => void;
 	options: SearchOptions;
 	wholeWord: boolean;
+	/** The glob lists in force; the rows are narrowed by them without a second backend call. */
+	filter: GlobFilter;
 }): SearchQuery {
 	const [query, setQuery] = useState(initialQuery ?? searchSession.lastQuery);
 	const [report, setReport] = useState<SearchReport | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [active, setActive] = useState(0);
-	const [ranQuery, setRanQuery] = useState<string | null>(null);
-	const [ranFlags, setRanFlags] = useState<string | null>(null);
 	const inputRef = useRef<HTMLInputElement | null>(null);
 	const listRef = useRef<HTMLDivElement | null>(null);
-	const sequence = useRef(0);
 
-	const fileCount = useMemo(
-		() => (report === null ? 0 : new Set(report.matches.map((m) => m.path)).size),
-		[report],
-	);
-	const groups = useMemo(() => (report === null ? [] : groupMatches(report.matches)), [report]);
-	const rows = useMemo(() => groups.flatMap((group) => group.rows), [groups]);
+	// One list feeds the summary, the highlight and the rows: a filter applied to only one of them
+	// would let enter open a row the user cannot see.
+	const listed = useMemo(() => rowsFor(report, root, filter), [report, root, filter]);
+	const { groups, rows, fileCount } = listed;
+	const unfiltered = report === null ? 0 : report.matches.length;
 
 	const invalid = invalidQuery(query, options, wholeWord);
-
 	const flagSignature = `${options.caseSensitive}|${options.regex}|${options.wholeWord}`;
-
-	const run = useCallback(
-		async (value: string) => {
-			const next = value.trim();
-			sequence.current += 1;
-			const ticket = sequence.current;
-			if (next === "") {
-				setReport(null);
-				setError(null);
-				setBusy(false);
-				setRanQuery("");
-				setActive(0);
-				return;
-			}
-			const transformed = transformQuery(next, options);
-			if (wholeWord) {
-				try {
-					new RegExp(transformed);
-				} catch {
-					setReport(null);
-					setRanQuery(next);
-					setActive(0);
-					setError("invalid regular expression");
-					setBusy(false);
-					return;
-				}
-			}
-			setBusy(true);
-			setError(null);
-			try {
-				const flags = searchFlags(options);
-				const result = await searchProject(
-					root,
-					transformed,
-					undefined,
-					flags.caseSensitive,
-					flags.fixedStrings,
-				);
-				whenCurrent(ticket, sequence.current, () => {
-					setReport(result);
-					setRanQuery(next);
-					setRanFlags(flagSignature);
-					setActive(0);
-				});
-			} catch (failure) {
-				whenCurrent(ticket, sequence.current, () => {
-					setReport(null);
-					setRanQuery(next);
-					setActive(0);
-					setError(describeError(failure));
-				});
-			} finally {
-				whenCurrent(ticket, sequence.current, () => setBusy(false));
-			}
-		},
-		[root, options, wholeWord, flagSignature],
-	);
+	const search = useSearchRun({
+		root,
+		options,
+		wholeWord,
+		flagSignature,
+		setReport,
+		setError,
+		setBusy,
+		setActive,
+	});
 
 	useEffect(() => {
 		const host = listRef.current;
@@ -141,6 +90,16 @@ export function useSearchQuery({
 		searchSession.lastQuery = query;
 	}, [query]);
 
+	// The glob filter can empty the list after the highlight sat on a row it no longer holds, so a
+	// narrowed or replaced set clamps back into range instead of leaving enter pointing past its end.
+	useEffect(() => {
+		if (rows.length === 0) {
+			if (active !== 0) setActive(0);
+			return;
+		}
+		if (active >= rows.length) setActive(rows.length - 1);
+	}, [rows.length, active]);
+
 	const move = (step: number) => {
 		if (rows.length === 0) {
 			return;
@@ -149,8 +108,7 @@ export function useSearchQuery({
 	};
 
 	const trimmed = query.trim();
-
-	const stale = rowsAreStale(report, ranQuery, trimmed);
+	const stale = rowsAreStale(report, search.ranQuery, trimmed);
 
 	const submit = () => {
 		// A toggle changed since this query ran, so the rows describe another set of flags: re-run
@@ -158,10 +116,10 @@ export function useSearchQuery({
 		if (
 			trimmed === "" ||
 			report === null ||
-			ranQuery !== trimmed ||
-			ranFlags !== flagSignature
+			search.ranQuery !== trimmed ||
+			search.ranFlags !== flagSignature
 		) {
-			void run(trimmed);
+			void search.run(trimmed);
 			return;
 		}
 		const row = rows[active];
@@ -174,13 +132,14 @@ export function useSearchQuery({
 		query,
 		setQuery,
 		report,
+		unfiltered,
 		error,
 		setError,
 		busy,
 		setBusy,
 		active,
 		setActive,
-		ranQuery,
+		ranQuery: search.ranQuery,
 		stale,
 		trimmed,
 		invalid,
@@ -191,5 +150,6 @@ export function useSearchQuery({
 		listRef,
 		move,
 		submit,
+		refresh: search.refresh,
 	};
 }
