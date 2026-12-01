@@ -80,6 +80,45 @@ pub mod file_ops_tests {
     }
 
     #[test]
+    fn case_only_rename_changes_the_name_on_disk_and_in_the_listing() {
+        let fixture = Fixture::new("caseonly");
+        let root = fixture.path.to_string_lossy().into_owned();
+        fs::write(fixture.path.join("readme.md"), b"case-only rename").unwrap();
+        let old = fixture
+            .path
+            .join("readme.md")
+            .to_string_lossy()
+            .into_owned();
+
+        let renamed = rename_path(root.clone(), old, "README.md".to_string()).unwrap();
+        assert!(renamed.ends_with("README.md"), "{renamed}");
+
+        // The Explorer row comes from a fresh directory read, so the name on disk is the name shown.
+        let entries = crate::workspace::list_dir(root).unwrap();
+        let names: Vec<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
+        assert!(names.contains(&"README.md"), "{names:?}");
+        assert!(!names.contains(&"readme.md"), "{names:?}");
+        assert_eq!(
+            fs::read_to_string(fixture.path.join("README.md")).unwrap(),
+            "case-only rename"
+        );
+    }
+
+    #[test]
+    fn rename_to_a_different_existing_file_is_still_refused() {
+        let fixture = Fixture::new("renameexists");
+        let root = fixture.path.to_string_lossy().into_owned();
+        fs::write(fixture.path.join("a.txt"), b"a").unwrap();
+        fs::write(fixture.path.join("b.txt"), b"b").unwrap();
+        let old = fixture.path.join("a.txt").to_string_lossy().into_owned();
+
+        let err = rename_path(root.clone(), old, "b.txt".to_string()).unwrap_err();
+        assert!(err.contains("already exists"), "{err}");
+        assert_eq!(fs::read_to_string(fixture.path.join("a.txt")).unwrap(), "a");
+        assert_eq!(fs::read_to_string(fixture.path.join("b.txt")).unwrap(), "b");
+    }
+
+    #[test]
     fn deleting_missing_is_refused() {
         let fixture = Fixture::new("missing");
         let root = fixture.path.to_string_lossy().into_owned();

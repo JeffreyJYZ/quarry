@@ -20,7 +20,14 @@ pub fn rename_path(root: String, old_path: String, new_name: String) -> Result<S
         .ok_or_else(|| "no parent directory".to_string())?;
     let target = parent.join(&new_name);
     let target = ensure_within(&root, &target)?;
-    if target.exists() {
+    // On a case-insensitive volume the new spelling already resolves to the file being renamed, so
+    // `target.exists()` alone would refuse `readme.md` -> `README.md` before the rename starts.
+    // Both names resolving to one entry is the requested rename; a different entry still blocks it.
+    let same_entry = match (fs::canonicalize(&old), fs::canonicalize(&target)) {
+        (Ok(from), Ok(to)) => from == to,
+        _ => false,
+    };
+    if target.exists() && !same_entry {
         return Err(format!("already exists: {}", target.display()));
     }
     fs::rename(&old, &target)
