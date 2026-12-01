@@ -9,7 +9,6 @@ import {
 import type { Settings } from "@/lib/project/api";
 import type { ProjectInfo, RunConfiguration, RunFormEntry } from "@/lib/project/api";
 import type { FileBuffer } from "@/lib/project/buffer";
-import { describeError } from "@/lib/project/errors";
 import type { KeybindingMap } from "@/lib/keybindings/model";
 import type { SessionSnapshot } from "@/ui/app/sessionSettings";
 import type { DockTab } from "@/ui/tests/TestsDock";
