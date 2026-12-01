@@ -20,6 +20,9 @@ export type { DirState, EditState } from "./FileTreeTypes";
 
 type OpenMenu = { target: TreeMenuTarget; x: number; y: number } | null;
 
+/** No diagnostics at all, so a tree rendered without the store draws no badge. */
+const NO_TREE_PROBLEMS = { files: new Map(), dirs: new Map() };
+
 export default function FileTree(props: FileTreeProps) {
 	const {
 		changeMap,
@@ -41,6 +44,7 @@ export default function FileTree(props: FileTreeProps) {
 	} = useFileTree(props);
 
 	const { root, activePath } = props;
+	const problems = props.problems ?? NO_TREE_PROBLEMS;
 	const [menu, setMenu] = useState<OpenMenu>(null);
 	const [selectedPath, setSelectedPath] = useState<string | null>(activePath);
 	const treeRef = useRef<HTMLDivElement>(null);
@@ -168,6 +172,7 @@ export default function FileTree(props: FileTreeProps) {
 				onConfirmDelete={confirmDelete}
 				onCancelDelete={() => setDeleteConfirm(null)}
 				changes={changeMap}
+				problems={problems}
 			/>
 			{menu === null ? null : (
 				<TreeContextMenu

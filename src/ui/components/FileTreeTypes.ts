@@ -1,5 +1,6 @@
 import type { FileEntry } from "@/lib/project/api";
 import type { GitStatusEntry } from "@/lib/project/api";
+import type { TreeProblems } from "@/lib/problems/tree";
 import type { WatchBatch } from "@/lib/project/watch";
 
 export type DirState =
@@ -25,6 +26,8 @@ export type FileTreeProps = {
 	revealToken?: number;
 	/** The latest batch of externally changed paths, so listed directories can be read again. */
 	watch?: WatchBatch | null;
+	/** Per-file and per-folder diagnostic counts, from the store the problems panel reads. */
+	problems?: TreeProblems;
 };
 
 export type { FileEntry, GitStatusEntry };

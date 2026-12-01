@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useMemo } from "react";
 import type { CSSProperties } from "react";
 import { fileName } from "@/lib/project/paths";
 import { remapBuffers, remapPath } from "@/lib/project/rename";
@@ -6,6 +6,7 @@ import { invalidateFileList } from "@/lib/quickopen/files";
 import { runningSessions } from "@/lib/lsp/context";
 import { notifyWatchedFiles } from "@/lib/lsp/watchedFiles";
 import { isDirty } from "@/lib/project/buffer";
+import { treeProblems } from "@/lib/problems/tree";
 import SideRail from "@/ui/app/SideRail";
 import IconRail from "@/ui/app/IconRail";
 import EditorColumn from "@/ui/app/EditorColumn";
@@ -24,6 +25,11 @@ export default function AppBody({ model }: { model: ShellModel }) {
 	const project = workspace.project;
 	// Rebuilt only when a status read lands, so the explorer is not handed a new map on every key.
 	const changes = useChanges(git.status);
+	/** The tree's counts, derived once per diagnostics change rather than once per row. */
+	const problems = useMemo(
+		() => treeProblems(model.diagnostics.diagnostics),
+		[model.diagnostics.diagnostics],
+	);
 	const watch = useFileWatch({
 		root: project?.root ?? null,
 		onPaths: (paths) => {
@@ -78,6 +84,7 @@ export default function AppBody({ model }: { model: ShellModel }) {
 				revealToken={panels.fileRevealToken}
 				watch={watch}
 				changes={changes}
+				problems={problems}
 				diffPath={panels.gitDiffPath}
 				onOpenFile={workspace.handleOpenFile}
 				onRestartLsp={model.restartLsp}

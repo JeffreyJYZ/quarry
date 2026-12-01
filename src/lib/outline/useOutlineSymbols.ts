@@ -55,6 +55,10 @@ export function useOutlineSymbols(
 			return;
 		}
 		const sid = sessionId(kind, root);
+		// A new ask owns the panel from this commit: the previous file's rows must not stay on
+		// screen for the settle window, which is what left one file's symbols under the next
+		// file's name.
+		setSymbols(NONE);
 		setLoading(true);
 		setError(null);
 		setNoServer(false);
