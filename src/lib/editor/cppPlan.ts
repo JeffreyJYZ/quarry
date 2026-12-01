@@ -8,6 +8,7 @@ import {
 	scopeIndentAt,
 	WAITING_BRACE,
 } from "@/lib/editor/cppScope";
+import { labelLineIndent } from "@/lib/editor/cppSwitch";
 
 /**
  * The C/C++ typing rules a grammar does not give you, as a plan of edits.
@@ -103,6 +104,14 @@ export function cppPlan(transaction: Transaction): CppPlan {
 		if (!text.includes(":")) return;
 		const line = state.doc.lineAt(fromB);
 		if (seen.has(line.from)) return;
+		const label = labelLineIndent(state, fromB);
+		if (label !== null) {
+			const typed = line.text.length - line.text.trimStart().length;
+			if (typed === label) return;
+			seen.add(line.from);
+			edits.push({ from: line.from, to: line.from + typed, insert: " ".repeat(label) });
+			return;
+		}
 		const match = ACCESS_SPECIFIER.exec(line.text);
 		if (match === null) return;
 		const indent = scopeIndentAt(state, line.from);
