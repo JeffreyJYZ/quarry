@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>audit fixture — debug dock and settings</title>
+		<style>
+			body {
+				margin: 0;
+				padding: 16px;
+				background: var(--bg);
+				color: var(--text);
+			}
+			.row {
+				display: flex;
+				gap: 24px;
+				align-items: flex-start;
+				margin-bottom: 24px;
+			}
+			.tag {
+				font: 10px/1.4 monospace;
+				color: var(--muted);
+				margin: 0 0 6px;
+			}
+		</style>
+	</head>
+	<body>
+		<h1 class="tag">fixture: the dock at its minimum-window width (676px)</h1>
+		<div class="row">
+			<div>
+				<p class="tag">before (stored pixel widths, no share)</p>
+				<div class="dock-debug" id="dock-before" style="width: 676px; height: 200px">
+					<div class="dock-debug-strip">
+						<span class="dock-debug-strip-text">No debug session is running.</span>
+					</div>
+					<div class="dock-debug-grid">
+						<div class="dock-debug-rail"></div>
+						<section
+							class="dock-debug-col"
+							aria-label="Frames before"
+							style="flex: 0 0 auto; width: 260px"
+						>
+							<header class="dock-debug-head">
+								<span class="dock-debug-label">frames</span
+								><span class="dock-debug-count">0</span>
+							</header>
+							<div class="dock-debug-scroll"><p class="debug-note">No frames</p></div>
+						</section>
+						<div class="splitter splitter-x"></div>
+						<section
+							class="dock-debug-col"
+							aria-label="Variables before"
+							style="flex: 1 1 auto; min-width: 0"
+						>
+							<header class="dock-debug-head">
+								<span class="dock-debug-label">variables</span
+								><span class="dock-debug-count">0</span>
+							</header>
+							<div class="dock-eval">
+								<input
+									class="dock-eval-input"
+									placeholder="Evaluate expression"
+									disabled
+								/>
+							</div>
+							<div class="dock-debug-scroll"><p class="debug-note">No scopes</p></div>
+							<header class="dock-debug-head dock-debug-head-sub">
+								<span class="dock-debug-label">watch</span
+								><span class="dock-debug-count">0</span>
+							</header>
+							<div class="dock-debug-scroll dock-debug-scroll-watch">
+								<p class="debug-note">None. Stop, then press pin on a variable.</p>
+								<p class="debug-note dimmed">
+									Type an expression in the Evaluate field above: it sends the
+									stopped frame's id, so Rust evaluates too. Pinning tracks a
+									variable's value on each stop.
+								</p>
+								<div class="debug-scope-head">watch points</div>
+								<p class="debug-note">
+									None. Stop, then press watch on a variable.
+								</p>
+								<p class="debug-note">
+									Watch points stop on a memory write. Use the Evaluate field
+									above to inspect values.
+								</p>
+							</div>
+						</section>
+						<div class="splitter splitter-x"></div>
+						<section
+							class="dock-debug-col"
+							aria-label="Breakpoints before"
+							style="flex: 0 0 auto; width: 240px"
+						>
+							<header class="dock-debug-head">
+								<span class="dock-debug-label">breakpoints</span
+								><span class="dock-debug-count">0</span>
+							</header>
+							<div class="dock-debug-scroll">
+								<p class="debug-note">None. Click the editor gutter to set one.</p>
+							</div>
+						</section>
+					</div>
+				</div>
+			</div>
+			<div>
+				<p class="tag">after (share-capped columns)</p>
+				<div class="dock-debug" id="dock-after" style="width: 676px; height: 200px">
+					<div class="dock-debug-strip">
+						<span class="dock-debug-strip-text">No debug session is running.</span>
+					</div>
+					<div class="dock-debug-grid">
+						<div class="dock-debug-rail"></div>
+						<section
+							class="dock-debug-col"
+							aria-label="Frames"
+							style="flex: 0 0 auto; width: 260px; max-width: 30%"
+						>
+							<header class="dock-debug-head">
+								<span class="dock-debug-label">frames</span
+								><span class="dock-debug-count">0</span>
+							</header>
+							<div class="dock-debug-scroll"><p class="debug-note">No frames</p></div>
+						</section>
+						<div class="splitter splitter-x"></div>
+						<section
+							class="dock-debug-col"
+							aria-label="Variables and watches"
+							style="flex: 1 1 auto; min-width: 0"
+						>
+							<header class="dock-debug-head">
+								<span class="dock-debug-label">variables</span
+								><span class="dock-debug-count">0</span>
+							</header>
+							<div class="dock-eval">
+								<input
+									class="dock-eval-input"
+									placeholder="Evaluate expression"
+									disabled
+								/>
+							</div>
+							<div class="dock-debug-scroll"><p class="debug-note">No scopes</p></div>
+							<header class="dock-debug-head dock-debug-head-sub">
+								<span class="dock-debug-label">watch</span
+								><span class="dock-debug-count">0</span>
+							</header>
+							<div class="dock-debug-scroll dock-debug-scroll-watch">
+								<p class="debug-note">None. Stop, then press pin on a variable.</p>
+								<p class="debug-note dimmed">
+									Type an expression in the Evaluate field above: it sends the
+									stopped frame's id, so Rust evaluates too. Pinning tracks a
+									variable's value on each stop.
+								</p>
+								<div class="debug-scope-head">watch points</div>
+								<p class="debug-note">
+									None. Stop, then press watch on a variable.
+								</p>
+								<p class="debug-note">
+									Watch points stop on a memory write. Use the Evaluate field
+									above to inspect values.
+								</p>
+							</div>
+						</section>
+						<div class="splitter splitter-x"></div>
+						<section
+							class="dock-debug-col"
+							aria-label="Breakpoints"
+							style="flex: 0 0 auto; width: 240px; max-width: 25%"
+						>
+							<header class="dock-debug-head">
+								<span class="dock-debug-head-group">
+									<span class="dock-debug-label">breakpoints</span>
+								</span>
+								<span class="dock-debug-head-group">
+									<span class="dock-debug-count">0</span>
+									<button type="button" class="dock-action" disabled>Add</button>
+								</span>
+							</header>
+							<div class="dock-debug-scroll">
+								<p class="debug-note">None. Click the editor gutter to set one.</p>
+							</div>
+						</section>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<h1 class="tag">fixture: settings fields and actions</h1>
+		<div class="row">
+			<div class="settings-panel" id="panel-full" style="width: 640px">
+				<header class="settings-head">
+					<span class="label">settings</span>
+					<input class="settings-search" placeholder="Search settings" />
+					<button type="button" class="settings-close">close</button>
+				</header>
+				<div class="settings-tabs">
+					<button type="button" class="settings-tab active">User</button>
+				</div>
+				<div class="settings-body" id="panel-full-body">
+					<section class="settings-section">
+						<h3 class="settings-heading">Editor</h3>
+						<div class="settings-row">
+							<label for="f">Font family</label>
+							<input
+								id="f"
+								class="settings-text"
+								placeholder="empty: built-in monospace"
+							/>
+						</div>
+						<div class="settings-row">
+							<span>Panel sizes</span>
+							<button type="button" class="button" id="enabled-button">
+								Reset panel sizes
+							</button>
+						</div>
+						<div class="settings-row">
+							<span>Clear</span>
+							<button type="button" class="button" id="disabled-button" disabled>
+								Clear project settings
+							</button>
+						</div>
+					</section>
+				</div>
+				<footer class="settings-foot">
+					<span class="settings-hint">Applies to every project</span>
+				</footer>
+			</div>
+			<div class="settings-panel" id="panel-empty" style="width: 640px">
+				<header class="settings-head">
+					<span class="label">settings</span>
+					<input class="settings-search" placeholder="Search settings" />
+					<button type="button" class="settings-close">close</button>
+				</header>
+				<div class="settings-tabs">
+					<button type="button" class="settings-tab active">This project</button>
+				</div>
+				<div class="settings-body">
+					<section class="settings-section" hidden>
+						<h3 class="settings-heading">Editor</h3>
+						<div class="settings-row"><span>Tab size</span></div>
+					</section>
+					<p class="settings-empty">No setting matches this search</p>
+				</div>
+				<footer class="settings-foot">
+					<span class="settings-hint">Applies to this project only</span>
+				</footer>
+			</div>
+		</div>
+
+		<script type="module">
+			import "/src/ui/styles.css";
+			import "/src/ui/settings/settings.css";
+			import "/src/ui/layout/layout.css";
+			import "/src/ui/debug/dock/dock-debug.css";
+			import "/src/ui/debug/dock/dock-eval.css";
+			import { applyTheme } from "/src/lib/themes/apply.ts";
+			import { oneDark } from "/src/lib/themes/builtin/one-dark.ts";
+
+			applyTheme(oneDark);
+
+			const width = (selector) => {
+				const el = document.querySelector(selector);
+				return el === null ? null : Math.round(el.getBoundingClientRect().width);
+			};
+			const colour = (element, pseudo) =>
+				element === null ? null : getComputedStyle(element, pseudo ?? null).color;
+
+			const note = document.querySelector(
+				"#dock-after .dock-debug-scroll-watch .debug-note.dimmed",
+			);
+			const watch = document.querySelector("#dock-after .dock-debug-scroll-watch");
+
+			window.__audit = {
+				dockBefore: {
+					frames: width('[aria-label="Frames before"]'),
+					variables: width('[aria-label="Variables before"]'),
+					breakpoints: width('[aria-label="Breakpoints before"]'),
+				},
+				dockAfter: {
+					frames: width('[aria-label="Frames"]'),
+					variables: width('[aria-label="Variables and watches"]'),
+					breakpoints: width('[aria-label="Breakpoints"]'),
+				},
+				placeholder: {
+					text: colour(document.querySelector(".settings-text"), "::placeholder"),
+					search: colour(document.querySelector(".settings-search"), "::placeholder"),
+				},
+				buttons: {
+					enabled: getComputedStyle(document.querySelector("#enabled-button"))
+						.backgroundColor,
+					disabled: getComputedStyle(document.querySelector("#disabled-button"))
+						.backgroundColor,
+				},
+				panel: {
+					full: document.querySelector("#panel-full").getBoundingClientRect().height,
+					empty: document.querySelector("#panel-empty").getBoundingClientRect().height,
+				},
+				note: {
+					wraps: note === null ? null : note.getBoundingClientRect().height > 16,
+					height: note === null ? null : Math.round(note.getBoundingClientRect().height),
+				},
+				watchPane:
+					watch === null
+						? null
+						: { client: watch.clientHeight, scroll: watch.scrollHeight },
+			};
+		</script>
+	</body>
+</html>
