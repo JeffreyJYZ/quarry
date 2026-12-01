@@ -57,6 +57,13 @@ fn the_builder_matches_the_window_the_conf_declares() {
         "the conf's title bar style must match the one the builder applies"
     );
     assert_eq!(window["hiddenTitle"].as_bool(), Some(HIDDEN_TITLE));
+    // A window's first frame is its restored state: it is built hidden and shown once that state is
+    // in, and the backend shows any window the frontend never revealed.
+    assert_eq!(
+        window["visible"].as_bool(),
+        Some(VISIBLE),
+        "the conf's window must start hidden like the ones the builder creates"
+    );
 }
 
 #[test]

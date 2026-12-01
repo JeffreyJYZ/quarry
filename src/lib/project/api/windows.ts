@@ -13,6 +13,12 @@ export type WindowGeometry = {
 	maximized: boolean;
 };
 
+/** One terminal tab's shape: its title, if the user set one, and the directory it started in. */
+export type TerminalTab = {
+	title: string | null;
+	cwd: string;
+};
+
 /** One window's own state: its project, tabs, panels and place on screen. */
 export type WindowSession = {
 	label: string;
@@ -25,6 +31,19 @@ export type WindowSession = {
 	terminalOpen: boolean;
 	/** The disassembly split beside the editor. */
 	disasmOpen: boolean;
+	/** The editor split beside the active file. */
+	splitOpen: boolean;
+	/** The file it showed, when that file was still open beside it. */
+	splitPath: string | null;
+	/**
+	 * The terminal tabs as they were — count, titles and start directories, never processes.
+	 *
+	 * A shell's output cannot be replayed, so a restore gives each stored tab a fresh shell in its
+	 * own directory. Nothing here claims a process survives a quit.
+	 */
+	terminals: TerminalTab[];
+	/** Index into `terminals` that had the keyboard. */
+	activeTerminal: number;
 	dockExpanded: boolean | null;
 	dockTab: string;
 	geometry: WindowGeometry | null;
@@ -73,4 +92,14 @@ export function writeWindowSession(session: WindowSession): Promise<void> {
 /** Forget a closed window, so it stays closed on the next launch. */
 export function forgetWindowSession(label: string): Promise<void> {
 	return invoke<void>("forget_window_session", { label });
+}
+
+/**
+ * Show this window once its restored state is applied.
+ *
+ * Windows are built hidden so the first frame is the restored shell rather than the empty one behind
+ * it. A restore that threw still calls this: a window nobody shows is worse than an empty one.
+ */
+export function revealWindow(label: string): Promise<void> {
+	return invoke<void>("reveal_window", { label });
 }

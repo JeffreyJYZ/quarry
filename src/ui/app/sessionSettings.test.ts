@@ -24,6 +24,10 @@ function snapshot(): SessionSnapshot {
 		gitOpen: true,
 		terminalOpen: false,
 		disasmOpen: false,
+		splitOpen: false,
+		splitPath: null,
+		terminals: [],
+		activeTerminal: 0,
 		panelOpen: false,
 		dockTab: "run",
 		runConfigurations: [{ name: "app", program: "/p/app", args: "", cwd: "/p", env: [] }],
@@ -94,6 +98,10 @@ describe("windowSessionFrom", () => {
 			gitOpen: true,
 			terminalOpen: false,
 			disasmOpen: false,
+			splitOpen: false,
+			splitPath: null,
+			terminals: [],
+			activeTerminal: 0,
 			dockExpanded: false,
 			dockTab: "run",
 			geometry: { x: 10, y: 20, width: 1200, height: 800, maximized: false },
@@ -120,6 +128,17 @@ describe("windowSessionFrom", () => {
 		},
 		dockTab: (next) => {
 			next.dockTab = "problems";
+		},
+		splitOpen: (next) => {
+			next.splitOpen = true;
+			next.splitPath = "/p/b.cpp";
+		},
+		terminals: (next) => {
+			next.terminals = [
+				{ title: "build", cwd: "/p" },
+				{ title: null, cwd: "/p/src" },
+			];
+			next.activeTerminal = 1;
 		},
 	};
 

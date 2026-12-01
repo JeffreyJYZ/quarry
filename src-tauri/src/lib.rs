@@ -70,6 +70,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             version,
             windows::new_window,
+            windows::reveal_window,
             startup_ms,
             logging::log_ui_error,
             logging::log_path,

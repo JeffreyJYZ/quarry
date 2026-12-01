@@ -16,6 +16,8 @@ export type SplitEditor = {
 	/** Open on the most recently read other buffer, or close when already open. */
 	toggle: () => void;
 	close: () => void;
+	/** Put back what a restored window had: open, on that file when it is one of the open ones. */
+	restore: (open: boolean, path: string | null) => void;
 };
 
 /**
@@ -97,5 +99,17 @@ export function useSplit(options: {
 		setPathState(pickOther());
 	}, [open, close, pickOther]);
 
-	return { open, path, width, setPath, setWidth: setWidth_, toggle, close };
+	// A restore sets both halves at once: the pane's file is decided from what the entry recorded,
+	// never from the tab history a fresh launch has not built yet.
+	const restore = useCallback((wasOpen: boolean, wasPath: string | null) => {
+		if (!wasOpen) {
+			setOpen(false);
+			setPathState(null);
+			return;
+		}
+		setOpen(true);
+		setPathState(wasPath);
+	}, []);
+
+	return { open, path, width, setPath, setWidth: setWidth_, toggle, close, restore };
 }

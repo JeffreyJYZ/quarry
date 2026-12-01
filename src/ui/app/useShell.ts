@@ -139,9 +139,8 @@ export function useShell() {
 	projectOpenedRef.current = () =>
 		resetProjectState({ git, panels, overlays, diagnostics, runs, split });
 
-	const snapshotRef = useShellSnapshot({ workspace, panels, activePath, runs, settings });
-
-	const { commands, runCommand, runDebug } = useShellGlue({
+	const snapshotRef = useShellSnapshot({ workspace, panels, activePath, runs, settings, split });
+	const { commands, runCommand, runDebug, restoring } = useShellGlue({
 		workspace,
 		overlays,
 		panels,
@@ -196,5 +195,6 @@ export function useShell() {
 		missingTools,
 		saveError,
 		effective,
+		restoring,
 	};
 }

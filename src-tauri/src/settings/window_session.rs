@@ -10,6 +10,22 @@ use super::*;
 /// The label the conf's window carries, and the one a legacy file's entry is named.
 pub use crate::windows::MAIN_LABEL;
 
+/// One terminal tab's shape: a title the user may have set, and the directory it started in.
+///
+/// A shell's output cannot be replayed, so a restore gives back the tabs — how many, what they were
+/// called, where they started — and every one of them gets a fresh process. Nothing here claims a
+/// process survives a quit.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TerminalTab {
+    /// The user's rename; `None` falls back to the directory's short form.
+    #[serde(default)]
+    pub title: Option<String>,
+    /// Absolute directory the shell was started in.
+    #[serde(default)]
+    pub cwd: String,
+}
+
 /// One window of the session: its own project, tabs, panels and place on screen.
 ///
 /// The list of these is the set of windows alive at quit. A window the user closed is dropped from
@@ -40,6 +56,18 @@ pub struct WindowSession {
     /// Whether the disassembly split is open beside the editor.
     #[serde(default)]
     pub disasm_open: bool,
+    /// Whether the editor split is open beside the active file.
+    #[serde(default)]
+    pub split_open: bool,
+    /// The file the editor split showed, when it was one of `open_files`.
+    #[serde(default)]
+    pub split_path: Option<String>,
+    /// The terminal tabs as they were: their shape, never their processes.
+    #[serde(default)]
+    pub terminals: Vec<TerminalTab>,
+    /// Index into `terminals` that was active.
+    #[serde(default)]
+    pub active_terminal: usize,
     /// Whether the dock is expanded; `None` follows the error count, as it always has.
     #[serde(default)]
     pub dock_expanded: Option<bool>,
@@ -64,6 +92,10 @@ impl Default for WindowSession {
             git_open: false,
             terminal_open: false,
             disasm_open: false,
+            split_open: false,
+            split_path: None,
+            terminals: Vec::new(),
+            active_terminal: 0,
             dock_expanded: None,
             dock_tab: dock_tab_default(),
             geometry: None,
@@ -85,6 +117,10 @@ pub fn legacy_session(settings: &Settings) -> WindowSession {
         git_open: settings.git_open,
         terminal_open: false,
         disasm_open: false,
+        split_open: false,
+        split_path: None,
+        terminals: Vec::new(),
+        active_terminal: 0,
         dock_expanded: settings.dock_expanded,
         dock_tab: settings.dock_tab.clone(),
         geometry: None,

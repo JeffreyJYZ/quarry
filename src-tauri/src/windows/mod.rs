@@ -18,7 +18,20 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
 pub use contract::*;
 pub use labels::next_label;
-pub use reopen::{restore_windows, reveal_main};
+pub use reopen::{restore_windows, schedule_reveal, show_label};
+
+/// How long a restored window may stay hidden before the backend shows it anyway.
+pub const REVEAL_GRACE: std::time::Duration = std::time::Duration::from_secs(4);
+
+/// Show a window a restore has finished with.
+///
+/// A window built for a recorded entry starts hidden, so it never paints the empty shell before its
+/// own state lands. The frontend calls this once that state is applied — and also when the restore
+/// threw, because a window nobody shows is worse than one that comes back empty.
+#[tauri::command]
+pub fn reveal_window(app: AppHandle, label: String) -> Result<(), String> {
+    show_label(&app, &label)
+}
 
 /// The label the conf's window carries. Production reads the live labels from the handle; the
 /// constant is what a legacy file's single entry is named, and what the reopen path adopts.
@@ -35,7 +48,10 @@ pub fn open_window(app: &AppHandle) -> Result<String, String> {
         .title(TITLE)
         .inner_size(WIDTH, HEIGHT)
         .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
-        .theme(contract::theme());
+        .theme(contract::theme())
+        // Every window is built hidden and revealed by its own frontend, so no window paints an
+        // empty shell before the state it restores is in.
+        .visible(VISIBLE);
 
     #[cfg(target_os = "macos")]
     {

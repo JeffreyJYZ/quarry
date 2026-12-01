@@ -44,42 +44,51 @@ export function useTerminalSessions(options: {
 	const updateSession = useCallback((id: number, updater: (s: Session) => Session) => {
 		setSessions((current) => current.map((s) => (s.id === id ? updater(s) : s)));
 	}, []);
-	const openSession = useCallback(async () => {
-		const id = nextId.current;
-		nextId.current += 1;
-		const cwd = root;
-		setSessions((current) => {
-			// The ref the open guard reads must already hold the row, before React renders it.
-			const next = [...current, emptySession(id, cwd, defaultFontSize)];
-			sessionsRef.current = next;
-			return next;
-		});
-		setActiveId(id);
-		// The prompt lands milliseconds after `pty_open`, so its listeners must exist first. The gate
-		// settles on a failed subscription too.
-		await listeners.promise;
-		try {
-			const { rows, cols } = ptySize(containerRef.current);
-			const result = await ptyOpen(cwd, rows, cols);
-			if (sessionsRef.current.find((s) => s.id === id) === undefined) {
-				buffer.discard(result.id);
-				void ptyClose(result.id).catch(() => undefined);
-				return;
+	/** What a returning tab starts as: the directory and title a restore recorded, never a process. */
+	type Start = { cwd?: string; title?: string | null; activate?: boolean };
+	const openSession = useCallback(
+		async (start: Start = {}) => {
+			const id = nextId.current;
+			nextId.current += 1;
+			const cwd = start.cwd ?? root;
+			const activate = start.activate ?? true;
+			setSessions((current) => {
+				// The ref the open guard reads must already hold the row, before React renders it.
+				const next = [
+					...current,
+					{ ...emptySession(id, cwd, defaultFontSize), title: start.title ?? null },
+				];
+				sessionsRef.current = next;
+				return next;
+			});
+			if (activate) setActiveId(id);
+			// The prompt lands milliseconds after `pty_open`, so its listeners must exist first. The gate
+			// settles on a failed subscription too.
+			await listeners.promise;
+			try {
+				const { rows, cols } = ptySize(containerRef.current);
+				const result = await ptyOpen(cwd, rows, cols);
+				if (sessionsRef.current.find((s) => s.id === id) === undefined) {
+					buffer.discard(result.id);
+					void ptyClose(result.id).catch(() => undefined);
+					return;
+				}
+				updateSession(id, (s) => ({
+					...s,
+					ptyId: result.id,
+					pid: result.pid,
+					opening: false,
+				}));
+			} catch (err) {
+				updateSession(id, (s) => ({
+					...s,
+					error: `Terminal unavailable: ${describe(err)}`,
+					opening: false,
+				}));
 			}
-			updateSession(id, (s) => ({
-				...s,
-				ptyId: result.id,
-				pid: result.pid,
-				opening: false,
-			}));
-		} catch (err) {
-			updateSession(id, (s) => ({
-				...s,
-				error: `Terminal unavailable: ${describe(err)}`,
-				opening: false,
-			}));
-		}
-	}, [root, updateSession, defaultFontSize, containerRef, buffer, listeners]);
+		},
+		[root, updateSession, defaultFontSize, containerRef, buffer, listeners],
+	);
 	// The root effect reads this, so a project switch opens a tab through the newest closure.
 	useEffect(() => {
 		openSessionRef.current = openSession;
