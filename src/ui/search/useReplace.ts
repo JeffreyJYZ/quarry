@@ -8,6 +8,7 @@ import {
 	buildPreview,
 	isPreviewStale,
 	type PreviewSnapshot,
+	previewFlags,
 	type SearchOptions,
 	searchFlags,
 	transformQuery,
@@ -31,6 +32,7 @@ export function useReplace({
 	report,
 	options,
 	buffers,
+	onFilesReplaced,
 	setBusy,
 	setError,
 }: {
@@ -39,6 +41,14 @@ export function useReplace({
 	report: SearchReport | null;
 	options: SearchOptions;
 	buffers: readonly FileBuffer[];
+	/**
+	 * Called with every path the replace rewrote, once the write is done.
+	 *
+	 * The backend edits files straight from disk, so an open tab still holds the pre-replace text.
+	 * Without this the next save would write that old text back over the replacement, silently
+	 * undoing it — the one data-loss path in find-and-replace.
+	 */
+	onFilesReplaced?: (paths: string[]) => void;
 	setBusy: Dispatch<SetStateAction<boolean>>;
 	setError: Dispatch<SetStateAction<string | null>>;
 }): SearchReplace {
@@ -57,12 +67,18 @@ export function useReplace({
 			replacement,
 			options,
 		);
-		setPreview({ query: trimmed, replacement, lines: built.lines, truncated: built.truncated });
+		setPreview({
+			query: trimmed,
+			replacement,
+			flags: previewFlags(options),
+			lines: built.lines,
+			truncated: built.truncated,
+		});
 		setReplaceSummary(null);
 	};
 
 	const doReplaceAll = async () => {
-		if (isPreviewStale(preview, trimmed, replacement)) {
+		if (isPreviewStale(preview, trimmed, replacement, previewFlags(options))) {
 			setError("preview is stale: run preview again before replacing");
 			return;
 		}
@@ -77,6 +93,17 @@ export function useReplace({
 			return;
 		}
 		const flags = searchFlags(options);
+		// The backend owns regex parsing, so an invalid pattern is refused when it compiles. The
+		// palette says so up front instead of sending a query that can only fail.
+		if (options.regex || options.wholeWord) {
+			try {
+				new RegExp(transformQuery(trimmed, options));
+			} catch {
+				setError("invalid regular expression");
+				return;
+			}
+		}
+
 		setBusy(true);
 		setError(null);
 		try {
@@ -93,6 +120,15 @@ export function useReplace({
 			);
 			if (res.errors.length > 0) {
 				setError(res.errors.join("; "));
+			}
+			// Disk now holds different text than the open tabs do. Take it immediately: the watcher's
+			// batch arrives a debounce later, and a keystroke in that window makes the tab a conflict,
+			// so the pre-replace text would win and the next save would revert the replacement.
+			if (res.files_changed > 0) {
+				const rewritten = [...new Set((report?.matches ?? []).map((match) => match.path))];
+				// The report is capped, so a replace that reached past the cap names only the files it
+				// listed; the watcher's batch is the backstop for the rest.
+				onFilesReplaced?.(rewritten);
 			}
 		} catch (failure) {
 			setError(describeError(failure));

@@ -11,6 +11,12 @@ export type SearchOptions = {
 	caseSensitive: boolean;
 	regex: boolean;
 	wholeWord: boolean;
+	/**
+	 * Match the backend's smart case: with the case toggle off, a pattern carrying an uppercase
+	 * literal stays exact. The project palette sets it because the search and replace commands both
+	 * apply that rule; the in-file search leaves it off, where the toggle means what it says.
+	 */
+	smartCase?: boolean;
 };
 
 /** A literal query, escaped so it means its own characters inside a pattern. */
@@ -24,10 +30,28 @@ export function querySource(query: string, options: SearchOptions): string {
 	return options.wholeWord ? `\\b(?:${source})\\b` : source;
 }
 
+/**
+ * `rg --smart-case`: with the case toggle off, a pattern carrying an uppercase literal still matches
+ * exactly, and one without matches either case.
+ *
+ * The backend matches this way (`matcher.rs`), and replace uses the same rule, so the preview and the
+ * in-file replace must compile with it too or they show an edit the writer will not make.
+ */
+export function smartCaseInsensitive(query: string, caseSensitive: boolean): boolean {
+	return !caseSensitive && ![...query].some((character) => character !== character.toLowerCase());
+}
+
+/** Whether this query may match either case: the toggle off, and smart case not blocking it. */
+export function matchesEitherCase(query: string, options: SearchOptions): boolean {
+	if (options.caseSensitive) return false;
+	return options.smartCase === true ? smartCaseInsensitive(query, false) : true;
+}
+
 /** A fresh global matcher, or null when the pattern is invalid. */
 export function searchRegex(query: string, options: SearchOptions): RegExp | null {
 	try {
-		return new RegExp(querySource(query, options), options.caseSensitive ? "g" : "gi");
+		const flags = matchesEitherCase(query, options) ? "gi" : "g";
+		return new RegExp(querySource(query, options), flags);
 	} catch {
 		return null;
 	}

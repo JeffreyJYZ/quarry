@@ -94,6 +94,8 @@ export type PaletteProps = {
 	onRecentCommands: (next: string[]) => void;
 	onOpenMatch: (path: string, line: number, column: number, text: string) => void;
 	onOpenQuick: (path: string) => void;
+	/** Files a project-wide replace rewrote on disk, so their open tabs take the new text. */
+	onFilesReplaced: (paths: string[]) => void;
 	onCloseSearch: () => void;
 	onCloseQuick: () => void;
 	onCloseShortcuts: () => void;
@@ -111,6 +113,7 @@ export function Palettes(props: PaletteProps) {
 						onOpen={props.onOpenMatch}
 						onClose={props.onCloseSearch}
 						buffers={props.buffers}
+						onFilesReplaced={props.onFilesReplaced}
 					/>
 				</Suspense>
 			) : null}
