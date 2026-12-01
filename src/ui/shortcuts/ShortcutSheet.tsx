@@ -8,45 +8,19 @@ export type ShortcutSheetProps = {
 	onClose: () => void;
 };
 
-const GROUPS: ShortcutGroup[] = [
-	{
-		title: "Editor",
-		entries: [
-			{ keys: ["Cmd", "D"], action: "Select next occurrence" },
-			{ keys: ["Cmd", "Shift", "L"], action: "Select all occurrences" },
-			{ keys: ["Cmd", "U"], action: "Undo last occurrence selection" },
-			{ keys: ["Cmd", "Shift", "["], action: "Fold at caret" },
-			{ keys: ["Cmd", "Shift", "]"], action: "Unfold at caret" },
-			{ keys: ["Cmd", "Alt", "["], action: "Fold all" },
-			{ keys: ["Cmd", "Alt", "]"], action: "Unfold all" },
-			{ keys: ["Cmd", "Alt", "1"], action: "Fold level 1" },
-			{ keys: ["Cmd", "Alt", "2"], action: "Fold level 2" },
-			{ keys: ["Cmd", "Alt", "3"], action: "Fold level 3" },
-			{ keys: ["Cmd", "Shift", "\\"], action: "Jump to matching bracket" },
-		],
-	},
-];
-
 export default function ShortcutSheet({ groups, onClose }: ShortcutSheetProps) {
 	const { panelRef, onKeyDown } = useDialogFocus(true, { onClose });
-	const mergedGroups: ShortcutGroup[] = groups.some((group) => group.title === "Editing")
-		? groups.map((group) =>
-				group.title === "Editing"
-					? {
-							...group,
-							entries: [...group.entries, ...GROUPS.flatMap((g) => g.entries)],
-						}
-					: group,
-			)
-		: [...groups, ...GROUPS];
 
 	return (
-		<button
-			type="button"
+		// A div, not a button: a button brings the UA's centred text and its own font, which the
+		// sheet then inherited, so every chord row was centred and set in a different typeface.
+		// biome-ignore lint/a11y/noStaticElementInteractions: the backdrop dismisses on a press that lands on itself, like every other overlay here; the dialog inside carries the roles.
+		<div
 			className="shortcut-backdrop"
-			onClick={onClose}
-			aria-label="Close shortcuts"
-			tabIndex={-1}
+			role="presentation"
+			onMouseDown={(event) => {
+				if (event.target === event.currentTarget) onClose();
+			}}
 		>
 			<div
 				className="shortcut-sheet"
@@ -55,7 +29,6 @@ export default function ShortcutSheet({ groups, onClose }: ShortcutSheetProps) {
 				aria-label="Keyboard shortcuts"
 				tabIndex={-1}
 				ref={panelRef}
-				onClick={(event) => event.stopPropagation()}
 				onKeyDown={onKeyDown}
 			>
 				<div className="shortcut-head">
@@ -67,7 +40,7 @@ export default function ShortcutSheet({ groups, onClose }: ShortcutSheetProps) {
 						row marked menu opens the menu action, and a note names any in-app command
 						that lost its chord.
 					</p>
-					{mergedGroups.map((group) => (
+					{groups.map((group) => (
 						<section className="shortcut-group" key={group.title}>
 							<h2 className="shortcut-group-title">{group.title}</h2>
 							<ul className="shortcut-list">
@@ -103,8 +76,6 @@ export default function ShortcutSheet({ groups, onClose }: ShortcutSheetProps) {
 					))}
 				</div>
 			</div>
-		</button>
+		</div>
 	);
 }
-
-export { GROUPS };
