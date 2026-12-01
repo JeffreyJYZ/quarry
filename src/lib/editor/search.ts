@@ -1,6 +1,6 @@
 import { StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView } from "@codemirror/view";
-import { searchRegex } from "@/lib/search/replace";
+import { searchRegex, type SearchOptions } from "@/lib/search/replace";
 
 export type SearchMatch = { from: number; to: number };
 
@@ -14,10 +14,10 @@ export const setSearchMatches = StateEffect.define<SearchState>();
 export function collectMatches(
 	text: string,
 	query: string,
-	options: { caseSensitive: boolean; regex: boolean },
+	options: SearchOptions,
 ): SearchMatch[] | null {
 	if (query === "") return [];
-	const re = searchRegex(query, { ...options, wholeWord: false });
+	const re = searchRegex(query, options);
 	if (re === null) return null;
 	const found: SearchMatch[] = [];
 	let match = re.exec(text);

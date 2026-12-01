@@ -63,15 +63,23 @@ describe("searchField with a match list from a longer document", () => {
 describe("collectMatches", () => {
 	test("measures the document it is given", () => {
 		expect(
-			collectMatches("a line\nline\n", "line", { caseSensitive: true, regex: false }),
+			collectMatches("a line\nline\n", "line", {
+				caseSensitive: true,
+				regex: false,
+				wholeWord: false,
+			}),
 		).toEqual([
 			{ from: 2, to: 6 },
 			{ from: 7, to: 11 },
 		]);
-		expect(collectMatches("abc", "line", { caseSensitive: true, regex: false })).toEqual([]);
+		expect(
+			collectMatches("abc", "line", { caseSensitive: true, regex: false, wholeWord: false }),
+		).toEqual([]);
 	});
 
 	test("an invalid pattern answers null rather than throwing", () => {
-		expect(collectMatches("abc", "(", { caseSensitive: true, regex: true })).toBeNull();
+		expect(
+			collectMatches("abc", "(", { caseSensitive: true, regex: true, wholeWord: false }),
+		).toBeNull();
 	});
 });
