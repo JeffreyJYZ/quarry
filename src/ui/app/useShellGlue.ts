@@ -17,6 +17,7 @@ import type { useWorkspace } from "@/ui/app/useWorkspace";
 import { shellCommands } from "@/ui/app/shellCommands";
 import { useShellKeymaps } from "@/ui/app/useShellKeymaps";
 import { makeLspCommandHandlers } from "@/ui/app/lspCommandHandlers";
+import { useShellOpenPath } from "@/ui/app/useOpenPath";
 import { useRunDebug } from "@/ui/app/useRunDebug";
 import { useShellEffects } from "@/ui/app/useShellEffects";
 import { useTestRefresh } from "@/ui/app/useTestRefresh";
@@ -159,7 +160,7 @@ export function useShellGlue(options: GlueOptions) {
 		onNotice,
 	});
 
-	const { restoring } = useSessionPersistence({
+	const session = useSessionPersistence({
 		snapshotRef,
 		setters: {
 			onPreferences: settings.restorePreferences,
@@ -182,6 +183,7 @@ export function useShellGlue(options: GlueOptions) {
 			onNotice: settings.onNotice,
 		},
 	});
+	useShellOpenPath(workspace, overlays, session.restoring);
 	const dispatchRef = useRef<(id: string) => void>(() => {});
 	dispatchRef.current = (id: string) => {
 		if (id === "open-settings") {
@@ -193,8 +195,6 @@ export function useShellGlue(options: GlueOptions) {
 		if (command !== undefined && command.disabled !== true) command.run();
 	};
 	const runCommand = useCallback((id: string) => dispatchRef.current(id), []);
-
 	useShellEffects(runCommand);
-
-	return { commands, runCommand, runDebug, restoring };
+	return { commands, runCommand, runDebug, restoring: session.restoring };
 }

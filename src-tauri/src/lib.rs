@@ -15,6 +15,7 @@ mod logging;
 mod lsp;
 mod menu;
 mod new_project;
+pub mod open_request;
 mod processes;
 mod project;
 /// The plan a project would run, printed by `src/bin/quarry-plan.rs` for the parity probe.
@@ -40,11 +41,6 @@ mod watch;
 mod windows;
 mod workspace;
 
-#[tauri::command]
-fn version() -> &'static str {
-    env!("CARGO_PKG_VERSION")
-}
-
 mod startup;
 pub use startup::*;
 
@@ -57,6 +53,11 @@ pub fn run() {
         eprintln!("quarry startup: process-start (enabled by QUARRY_STARTUP/ debug build)");
     }
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if let Some(request) = open_request::parse_app_args(&args) {
+                open_request::route(app, request);
+            }
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -67,10 +68,12 @@ pub fn run() {
         .manage(build_task::BuildState::default())
         .manage(pty::PtyState::default())
         .manage(watch::WatchState::default())
+        .manage(open_request::OpenQueue::default())
         .invoke_handler(tauri::generate_handler![
-            version,
+            startup::version,
             windows::new_window,
             windows::reveal_window,
+            open_request::take_open_paths,
             startup_ms,
             logging::log_ui_error,
             logging::log_path,
