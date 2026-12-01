@@ -55,69 +55,52 @@ pub fn replace(
         query.to_string()
     };
     let re = RegexBuilder::new(&pattern)
-        .case_insensitive(!case_sensitive)
+        .case_insensitive(smart_case_insensitive(query, case_sensitive))
         .build()
         .map_err(|e| format!("invalid regular expression: {e}"))?;
 
     let mut files_changed = 0u32;
     let mut replacements = 0u32;
     let mut errors = Vec::new();
-    let mut stack = vec![root.clone()];
-    while let Some(dir) = stack.pop() {
-        let entries = match fs::read_dir(&dir) {
-            Ok(e) => e,
-            Err(e) => {
-                errors.push(format!("{}: {e}", dir.display()));
-                continue;
-            }
+    // The same walk search uses, not a second list of names: hidden, gitignored, generated and
+    // symlinked files never appear in the preview, so a replace must never write into them.
+    let stop = Arc::new(AtomicBool::new(false));
+    for entry in walker(&root, Arc::clone(&stop)) {
+        let Ok(entry) = entry else {
+            errors.push(format!("{}: cannot walk the project", root.display()));
+            continue;
         };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let name = entry.file_name().to_string_lossy().to_string();
-            let Ok(file_type) = entry.file_type() else {
-                errors.push(format!("{}: cannot stat the entry", path.display()));
-                continue;
-            };
-            // ripgrep does not follow symlinks, so a replace must not either: a symlinked directory
-            // walks outside the project, and a symlinked file writes through to a target the search
-            // never listed.
-            if file_type.is_symlink() {
-                continue;
+        if !entry.file_type().is_some_and(|kind| kind.is_file()) {
+            continue;
+        }
+        let path = entry.path();
+        // The same containment the workspace commands enforce: a path that resolves outside every
+        // open project is refused instead of read and rewritten.
+        if let Err(error) = crate::workspace::contained(path) {
+            errors.push(error);
+            continue;
+        }
+        let bytes = match fs::read(path) {
+            Ok(bytes) => bytes,
+            Err(_) => continue,
+        };
+        if bytes.contains(&0) {
+            continue;
+        }
+        let Ok(text) = String::from_utf8(bytes) else {
+            continue;
+        };
+        let (new_text, count) = replace_text(&re, replacement, &text, fixed_strings);
+        if count == 0 {
+            continue;
+        }
+        // A sibling temp and a rename keep the source file whole when a write fails.
+        match crate::atomic_write::replace(path, new_text.as_bytes()) {
+            Ok(()) => {
+                files_changed += 1;
+                replacements += count;
             }
-            if file_type.is_dir() {
-                // The same list search uses: a replace that walks `.cache`, `CMakeFiles` or a
-                // `cmake-build-*` directory edits files the search it came from never showed.
-                if ignore::is_dir(&name) {
-                    continue;
-                }
-                stack.push(path);
-            } else if file_type.is_file() {
-                if ignore::is_file(&name) {
-                    continue;
-                }
-                // The same containment the workspace commands enforce: a path that resolves
-                // outside every open project is refused instead of read and rewritten.
-                if let Err(error) = crate::workspace::contained(&path) {
-                    errors.push(error);
-                    continue;
-                }
-                let text = match fs::read_to_string(&path) {
-                    Ok(t) => t,
-                    Err(_) => continue,
-                };
-                let (new_text, count) = replace_text(&re, replacement, &text, fixed_strings);
-                if count == 0 {
-                    continue;
-                }
-                // A sibling temp and a rename keep the source file whole when a write fails.
-                match crate::atomic_write::replace(&path, new_text.as_bytes()) {
-                    Ok(()) => {
-                        files_changed += 1;
-                        replacements += count;
-                    }
-                    Err(e) => errors.push(format!("{}: {e}", path.display())),
-                }
-            }
+            Err(e) => errors.push(format!("{}: {e}", path.display())),
         }
     }
     Ok(ReplaceReport {
