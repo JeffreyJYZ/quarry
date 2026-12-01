@@ -70,12 +70,16 @@ export function useOccurrenceHighlights(options: {
 				const endLine = liveView.state.doc.line(
 					Math.min(Math.max(range.end.line + 1, 1), liveView.state.doc.lines),
 				);
-				const from = startLine.from + range.start.character;
-				const to = endLine.from + range.end.character;
+				// Both halves are clamped against the live document, not just the line: the answer
+				// was measured on the text the server saw, and this buffer may have been emptied
+				// since (Cmd+Backspace on its only line). A character offset from the longer
+				// document added to a clamped line builds a position past the end of this one.
+				const from = startLine.from + Math.min(range.start.character, startLine.length);
+				const to = endLine.from + Math.min(range.end.character, endLine.length);
 				const strong = from <= pos && pos <= to;
 				return { from, to, strong };
 			})
-			.filter((item) => item.to > item.from);
+			.filter((item) => item.to > item.from && item.to <= liveView.state.doc.length);
 		liveView.dispatch({ effects: setOccurrences.of(items) });
 	};
 

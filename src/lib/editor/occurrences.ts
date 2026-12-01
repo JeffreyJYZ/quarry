@@ -19,6 +19,11 @@ export function occurrenceStarts(text: string, word: string): number[] {
 	return result;
 }
 
+/** A highlight the live document can hold: anything past its end belongs to a longer one. */
+function inside(doc: { length: number }, item: OccurrenceItem): boolean {
+	return item.from >= 0 && item.to > item.from && item.to <= doc.length;
+}
+
 export const occurrencesField = StateField.define<ReturnType<typeof Decoration.set>>({
 	create() {
 		return Decoration.none;
@@ -34,14 +39,23 @@ export const occurrencesField = StateField.define<ReturnType<typeof Decoration.s
 					next = Decoration.none;
 					continue;
 				}
+				// A published list was measured on the document the publisher could see, and that
+				// can be the longer one an emptied buffer used to hold: `useOccurrenceHighlights`
+				// answers after a round trip, so a highlight computed before Cmd+Backspace emptied
+				// the file arrives against the empty document. Such a range is not a position in
+				// this one, and CodeMirror keeps a decoration it is given — the view's next
+				// decoration diff then maps the chunk start through a changeset the position does
+				// not fit, and `mapPos` throws `Position N is out of range for changeset of length
+				// M` out of `dispatch`. Dropping it here is not a swallowing catch: the answer was
+				// for text that no longer exists, so there is nothing correct to draw.
 				const ranges = items
+					.filter((item) => inside(tr.state.doc, item))
 					.map((item) => {
 						const className = item.strong
 							? "cm-occurrence cm-occurrence-strong"
 							: "cm-occurrence";
 						return Decoration.mark({ class: className }).range(item.from, item.to);
-					})
-					.filter((range) => range.from < range.to);
+					});
 				next = Decoration.set(ranges, true);
 			}
 		}
