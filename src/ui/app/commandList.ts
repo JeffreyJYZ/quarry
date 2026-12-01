@@ -49,7 +49,7 @@ export function buildCommands(context: CommandContext): Command[] {
 		{
 			id: "stop-run",
 			label: "Stop",
-			hint: "Cmd+F2",
+			hint: "Ctrl+F2",
 			disabled: running === null,
 			disabledReason: "Nothing is running",
 			run: context.stop,
