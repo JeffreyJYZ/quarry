@@ -41,10 +41,10 @@ const runningRef = { current: new Set<ServerKind>(["rust-analyzer"]) };
 
 function setup(token: number) {
 	return renderHook(
-		(props: { token: number }) =>
+		(props: { token: number; activePath: string }) =>
 			useShellDiagnostics({
 				root: "/p",
-				activePath: "/p/src/a.cpp",
+				activePath: props.activePath,
 				activeText: "",
 				report: () => {},
 				overrides: {},
@@ -54,7 +54,7 @@ function setup(token: number) {
 				onRestarted: () => {},
 				onError: () => {},
 			}),
-		{ initialProps: { token } },
+		{ initialProps: { token, activePath: "/p/src/a.cpp" } },
 	);
 }
 
@@ -88,7 +88,7 @@ describe("an LSP restart", () => {
 		);
 		expect(messages(view)).toHaveLength(2);
 
-		act(() => view.rerender({ token: 1 }));
+		act(() => view.rerender({ token: 1, activePath: "/p/src/a.cpp" }));
 
 		expect(messages(view)).toEqual(["built"]);
 		expect(view.result.current.diagnostics.counts).toEqual({ errors: 1, warnings: 0 });
@@ -104,7 +104,7 @@ describe("an LSP restart", () => {
 				diagnostics: [finding("/p/src/a.cpp", "old")],
 			}),
 		);
-		act(() => view.rerender({ token: 1 }));
+		act(() => view.rerender({ token: 1, activePath: "/p/src/a.cpp" }));
 		expect(messages(view)).toEqual([]);
 
 		act(() =>
@@ -116,5 +116,57 @@ describe("an LSP restart", () => {
 		);
 
 		expect(messages(view)).toEqual(["new"]);
+	});
+});
+
+describe("switching the active file", () => {
+	test("keeps a second file's row when the server clears it on close", async () => {
+		const view = setup(0);
+		await waitFor(() => expect(publish).not.toBeNull());
+		act(() => {
+			publish?.({
+				root: "/p",
+				path: "/p/src/a.cpp",
+				diagnostics: [finding("/p/src/a.cpp", "in a")],
+			});
+			publish?.({
+				root: "/p",
+				path: "/p/src/b.cpp",
+				diagnostics: [finding("/p/src/b.cpp", "in b")],
+			});
+		});
+		expect(view.result.current.diagnostics.files).toHaveLength(2);
+
+		// Moving to b sends didClose for a, and clangd answers that close with an empty
+		// publish. That is not a fresh answer about a's text, so a's row must stay.
+		act(() => view.rerender({ token: 0, activePath: "/p/src/b.cpp" }));
+		act(() => publish?.({ root: "/p", path: "/p/src/a.cpp", diagnostics: [] }));
+
+		expect(messages(view)).toEqual(["in a", "in b"]);
+		expect(view.result.current.diagnostics.files).toHaveLength(2);
+
+		// Closing the tab is the event that ends a's lifetime.
+		act(() =>
+			view.result.current.diagnostics.applyEvent({ type: "close", path: "/p/src/a.cpp" }),
+		);
+
+		expect(messages(view)).toEqual(["in b"]);
+		expect(view.result.current.diagnostics.files).toHaveLength(1);
+	});
+
+	test("still clears the active file when the server publishes none", async () => {
+		const view = setup(0);
+		await waitFor(() => expect(publish).not.toBeNull());
+		act(() =>
+			publish?.({
+				root: "/p",
+				path: "/p/src/a.cpp",
+				diagnostics: [finding("/p/src/a.cpp", "fixed")],
+			}),
+		);
+
+		act(() => publish?.({ root: "/p", path: "/p/src/a.cpp", diagnostics: [] }));
+
+		expect(messages(view)).toEqual([]);
 	});
 });
