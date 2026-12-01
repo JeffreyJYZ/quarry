@@ -13,19 +13,22 @@ export default function RunDock({ runs }: { runs: RunControls }) {
 	const running = runs.running !== null;
 	const showLog = running || runs.lines.length > 0 || runs.exited !== null;
 	const showEmpty = !showLog && !runs.panelOpen;
+	const configure = (
+		<button
+			type="button"
+			className={
+				runs.panelOpen ? "dock-action run-configure active" : "dock-action run-configure"
+			}
+			aria-expanded={runs.panelOpen}
+			onClick={runs.panelOpen ? runs.closePanel : runs.openPanel}
+		>
+			Configure
+		</button>
+	);
 
 	return (
 		<div className="run-dock">
-			<div className="run-dock-bar">
-				<button
-					type="button"
-					className={runs.panelOpen ? "dock-action active" : "dock-action"}
-					aria-expanded={runs.panelOpen}
-					onClick={runs.panelOpen ? runs.closePanel : runs.openPanel}
-				>
-					Configure
-				</button>
-			</div>
+			{showLog ? null : <div className="run-dock-bar">{configure}</div>}
 			{runs.panelOpen ? (
 				<RunForm
 					program={runs.program}
@@ -66,6 +69,7 @@ export default function RunDock({ runs }: { runs: RunControls }) {
 					onRerun={() => void runs.run()}
 					onClear={runs.clearLog}
 					onStdin={(text) => void runs.sendStdin(text)}
+					configure={configure}
 				/>
 			) : null}
 			{showEmpty ? (

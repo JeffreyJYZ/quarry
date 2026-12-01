@@ -29,3 +29,19 @@
 	color: var(--muted);
 	cursor: not-allowed;
 }
+
+/* With no process to write to, the field is a status line, not a second empty input box. */
+.run-log-input.idle {
+	padding: 4px 10px 6px;
+	border-top: 0;
+}
+
+.run-log-input.idle .run-log-input-field {
+	height: auto;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+	font-size: 11px;
+	cursor: default;
+}
