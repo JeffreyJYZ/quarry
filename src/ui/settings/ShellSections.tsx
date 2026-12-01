@@ -9,6 +9,26 @@ import {
 
 import { Segmented } from "./controls";
 
+type PanelSizes = Preferences["panelSizes"];
+
+/** A panel size and the name of the pane it sizes, in the order the hint reads them. */
+const PANEL_FIELDS: { key: keyof PanelSizes; label: string }[] = [
+	{ key: "railWidth", label: "Explorer width" },
+	{ key: "dockHeight", label: "dock height" },
+	{ key: "terminalHeight", label: "terminal height" },
+	{ key: "terminalWidth", label: "terminal width" },
+];
+
+/** "Explorer width 240 · dock height 260 · …", so no number ever appears without its legend. */
+export function panelSizeLine(sizes: PanelSizes): string {
+	return PANEL_FIELDS.map(({ key, label }) => `${label} ${sizes[key]}`).join(" · ");
+}
+
+/** True when every size is the default, so the hint need not print the same numbers twice. */
+export function panelSizesAtDefaults(sizes: PanelSizes): boolean {
+	return PANEL_FIELDS.every(({ key }) => sizes[key] === DEFAULT_PREFERENCES.panelSizes[key]);
+}
+
 /** Build profile, update checks and panel sizes: the sections that drive the shell itself. */
 export function ShellSections(props: {
 	user: Preferences;
@@ -16,6 +36,7 @@ export function ShellSections(props: {
 	onResetPanels: () => void;
 }): JSX.Element {
 	const { user, onChange, onResetPanels } = props;
+	const atDefaults = panelSizesAtDefaults(user.panelSizes);
 	return (
 		<>
 			<section className="settings-section">
@@ -39,20 +60,16 @@ export function ShellSections(props: {
 			<section className="settings-section">
 				<h3 className="settings-heading">Panels</h3>
 				<div className="settings-row">
-					<span className="settings-mono">
-						{user.panelSizes.railWidth} · {user.panelSizes.dockHeight} ·{" "}
-						{user.panelSizes.terminalHeight} · {user.panelSizes.terminalWidth}
-					</span>
+					<span>Panel sizes</span>
 					<button type="button" className="button" onClick={onResetPanels}>
 						Reset panel sizes
 					</button>
 				</div>
 				<p className="settings-hint">
-					Explorer width · dock height · terminal height · terminal width. Defaults are{" "}
-					{DEFAULT_PREFERENCES.panelSizes.railWidth} ·{" "}
-					{DEFAULT_PREFERENCES.panelSizes.dockHeight} ·{" "}
-					{DEFAULT_PREFERENCES.panelSizes.terminalHeight} ·{" "}
-					{DEFAULT_PREFERENCES.panelSizes.terminalWidth}.
+					{panelSizeLine(user.panelSizes)}.{" "}
+					{atDefaults
+						? "These are the defaults."
+						: `Defaults are ${panelSizeLine(DEFAULT_PREFERENCES.panelSizes)}.`}
 				</p>
 			</section>
 		</>

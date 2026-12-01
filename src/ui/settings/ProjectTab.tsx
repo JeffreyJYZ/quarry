@@ -16,16 +16,28 @@ export function ProjectTab(props: {
 	projectRoot: string | null;
 	effective: EffectivePreferences;
 	projectEmpty: boolean;
+	/** A search that matched nothing: the intro would claim the tab has content while it says so. */
+	searchEmpty?: boolean;
 	onChange: (patch: Partial<ProjectSettings>) => void;
 	onClear: () => void;
 }): JSX.Element {
-	const { project, projectRoot, effective, projectEmpty, onChange, onClear } = props;
+	const {
+		project,
+		projectRoot,
+		effective,
+		projectEmpty,
+		searchEmpty = false,
+		onChange,
+		onClear,
+	} = props;
 	return (
 		<>
-			<p className="settings-hint">
-				Overrides for {projectRoot ?? "this project"}. An inherited value follows the user
-				tab; nothing is written until you change one.
-			</p>
+			{searchEmpty ? null : (
+				<p className="settings-hint">
+					Overrides for {projectRoot ?? "this project"}. An inherited value follows the
+					user tab; nothing is written until you change one.
+				</p>
+			)}
 			<section className="settings-section">
 				<h3 className="settings-heading">Editor</h3>
 				<div className="settings-row">

@@ -23,15 +23,16 @@
 	color: var(--muted);
 }
 
+/* A hint is a sentence, not a label: it wraps. Truncating it left the rest of the sentence
+   unreachable, with no title to hover and nothing to scroll behind the ellipsis. */
 .debug-note {
 	margin: 0;
 	padding: 2px 12px 6px;
 	font-family: var(--mono);
 	font-size: 10.5px;
 	color: var(--muted);
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	overflow-wrap: anywhere;
+	white-space: normal;
 }
 
 .debug-row {

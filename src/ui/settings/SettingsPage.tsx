@@ -54,6 +54,7 @@ export default function SettingsPage({
 	const { query, setQuery, bodyRef, matches } = useSettingsSearch(open, tab);
 	const effective = effectivePreferences(user, project);
 	const projectEmpty = project === null || projectSettingsAreEmpty(project);
+	const noMatch = query.trim() !== "" && matches === 0;
 
 	useEffect(() => {
 		if (!open) return;
@@ -141,11 +142,12 @@ export default function SettingsPage({
 							projectRoot={projectRoot}
 							effective={effective}
 							projectEmpty={projectEmpty}
+							searchEmpty={noMatch}
 							onChange={setProject}
 							onClear={() => onProjectChange(null)}
 						/>
 					)}
-					{query.trim() !== "" && matches === 0 ? (
+					{noMatch ? (
 						<p className="settings-empty">No setting matches this search</p>
 					) : null}
 				</div>
