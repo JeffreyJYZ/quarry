@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import type { FileEntry } from "@/lib/project/api";
-import { fileName } from "@/lib/project/paths";
 import { dirsWithChanges } from "@/lib/tree/changed";
 import {
 	firstChildIndex,
@@ -12,13 +11,14 @@ import {
 } from "@/lib/tree/keys";
 import { TreeLevel } from "./TreeLevel";
 import TreeContextMenu from "./TreeContextMenu";
-import { useFileTree } from "./useFileTree";
+import type { TreeMenuTarget } from "./treeMenu";
+import { type TreeAction, actionOf, useFileTree } from "./useFileTree";
 import type { FileTreeProps } from "./FileTreeTypes";
 
 export type { FileTreeProps } from "./FileTreeTypes";
 export type { DirState, EditState } from "./FileTreeTypes";
 
-type OpenMenu = { entry: FileEntry; x: number; y: number } | null;
+type OpenMenu = { target: TreeMenuTarget; x: number; y: number } | null;
 
 export default function FileTree(props: FileTreeProps) {
 	const {
@@ -28,6 +28,8 @@ export default function FileTree(props: FileTreeProps) {
 		highlightedPath,
 		editing,
 		deleteConfirm,
+		createdPath,
+		setCreatedPath,
 		load,
 		toggle,
 		openFile,
@@ -70,6 +72,20 @@ export default function FileTree(props: FileTreeProps) {
 		node?.focus();
 	};
 
+	// A folder the menu just created has no row until its parent is re-listed, so the selection and
+	// the scroll both wait for that row to appear instead of racing the read. The pending path is
+	// cleared once applied, so a later re-render does not scroll the tree back to it.
+	useEffect(() => {
+		if (createdPath === null) return;
+		if (!rows.some((row) => row.path === createdPath)) return;
+		setSelectedPath(createdPath);
+		const node = treeRef.current?.querySelector<HTMLElement>(
+			`[data-path="${CSS.escape(createdPath)}"]`,
+		);
+		node?.scrollIntoView({ block: "nearest" });
+		setCreatedPath(null);
+	}, [createdPath, rows, setCreatedPath]);
+
 	/** One delegated handler: every key acts on the row that currently owns the tab stop. */
 	const onTreeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
 		if (!(event.target instanceof HTMLElement)) return;
@@ -80,6 +96,7 @@ export default function FileTree(props: FileTreeProps) {
 		event.preventDefault();
 		if (active === undefined) return;
 		const entry: FileEntry = { path: active.path, name: active.name, isDir: active.isDir };
+		const target: TreeMenuTarget = { kind: "row", entry };
 		if (command.kind === "move") {
 			const target = rows[moveIndex(activeIndex, command.delta, rows.length)];
 			if (target !== undefined) focusRow(target.path);
@@ -104,9 +121,9 @@ export default function FileTree(props: FileTreeProps) {
 			if (active.isDir) toggle(active.path);
 			else openFile(entry);
 		} else if (command.kind === "rename") {
-			handleAction(entry, "rename");
+			handleAction(target, "rename");
 		} else {
-			handleAction(entry, "delete");
+			handleAction(target, "delete");
 		}
 	};
 
@@ -124,7 +141,7 @@ export default function FileTree(props: FileTreeProps) {
 				if (event.target !== event.currentTarget) return;
 				event.preventDefault();
 				setMenu({
-					entry: { path: root, name: fileName(root) || root, isDir: true },
+					target: { kind: "root", root },
 					x: event.clientX,
 					y: event.clientY,
 				});
@@ -143,7 +160,7 @@ export default function FileTree(props: FileTreeProps) {
 				onToggle={toggle}
 				onRetry={load}
 				onOpenFile={openFile}
-				onMenu={(entry, x, y) => setMenu({ entry, x, y })}
+				onMenu={(entry, x, y) => setMenu({ target: { kind: "row", entry }, x, y })}
 				onCommitEdit={commitEdit}
 				onCancelEdit={() => setEditing(null)}
 				editing={editing}
@@ -154,11 +171,10 @@ export default function FileTree(props: FileTreeProps) {
 			/>
 			{menu === null ? null : (
 				<TreeContextMenu
-					entry={menu.entry}
+					target={menu.target}
 					x={menu.x}
 					y={menu.y}
-					onOpen={openFile}
-					onSelect={handleAction}
+					onAction={(row) => handleAction(menu.target, actionOf(row))}
 					onRestartLsp={props.onRestartLsp}
 					onClose={() => setMenu(null)}
 				/>
@@ -166,3 +182,5 @@ export default function FileTree(props: FileTreeProps) {
 		</div>
 	);
 }
+
+export type { TreeAction };
