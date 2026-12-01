@@ -46,6 +46,29 @@ pub fn lsp_exited(root: &str, status: &str) {
     global::write(Level::Info, "lsp", &format!("exit {root} {status}"));
 }
 
+/// A symbol ask the server cancelled, with the re-ask the code is about to make.
+///
+/// Without this line the log shows only server start and exit, so "symbols are empty" has no
+/// evidence anywhere. One line per cancelled ask is cheap and names the file and the attempt.
+pub fn lsp_symbols_cancelled(path: &str, attempt: u32, bound_ms: u128) {
+    global::write(
+        Level::Info,
+        "lsp",
+        &format!(
+            "documentSymbol cancelled, re-asking {path} after attempt {attempt}, quiet up to {bound_ms}ms"
+        ),
+    );
+}
+
+/// A symbol ask that ended without symbols, saying which of the two ways it did.
+pub fn lsp_symbols_failed(path: &str, reason: &str) {
+    global::write(
+        Level::Error,
+        "lsp",
+        &format!("documentSymbol gave up on {path}: {reason}"),
+    );
+}
+
 pub fn dap_started(id: &str, program: &str) {
     global::write(Level::Info, "dap", &format!("start {id} {program}"));
 }

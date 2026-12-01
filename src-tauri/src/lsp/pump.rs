@@ -123,6 +123,11 @@ pub fn pump(
             break;
         };
 
+        // Any frame proves the server has read everything already written, so a symbol answer it
+        // cancelled earlier may be re-asked now. Waking here, not on `didChange`, is what makes a
+        // file opened and never typed in answer at all.
+        lock(&session).wake_deferred_symbols();
+
         // A response to one of our own requests: resolve it before handling any notification.
         if message.get("method").is_none() {
             resolve_response(&session, &message);

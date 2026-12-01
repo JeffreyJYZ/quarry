@@ -59,6 +59,15 @@ pub use document_sync::*;
 mod symbol_retry;
 pub use symbol_retry::*;
 
+mod lsp_symbols;
+pub use lsp_symbols::*;
+
+mod lsp_symbols_tests;
+pub use lsp_symbols_tests::*;
+
+mod scripted_server;
+pub use scripted_server::*;
+
 mod document_sync_tests;
 pub use document_sync_tests::*;
 

@@ -147,4 +147,19 @@ describe("the File Structure popup", () => {
 		expect(view.queryByText("stale")).toBeNull();
 		expect(view.getByText("fresh")).toBeTruthy();
 	});
+
+	// The backend no longer hands the UI a `-32801`; once it has stopped re-asking, it says what
+	// happened. A popup that rendered nothing for that line would be the original defect again, so
+	// the honest failure has to reach the screen.
+	test("a server still preparing the file says so instead of showing an empty list", async () => {
+		const load = async () => {
+			throw new Error("clangd is still preparing /p/src/lib.rs: no symbols yet");
+		};
+		const view = render(<StructurePalette {...base({ load })} />);
+		await waitFor(() =>
+			expect(view.getByRole("status").textContent).toContain("still preparing"),
+		);
+		expect(view.getByRole("status").className).toContain("error");
+		expect(document.querySelectorAll(".goto-row").length).toBe(0);
+	});
 });

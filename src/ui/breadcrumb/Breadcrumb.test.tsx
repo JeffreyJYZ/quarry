@@ -112,4 +112,26 @@ describe("a breadcrumb whose symbol read fails", () => {
 		expect(view.container.querySelectorAll(".breadcrumb-symbol").length).toBe(0);
 		expect(view.getByText("main.cpp")).toBeTruthy();
 	});
+
+	// The other half of the same contract: once the backend has stopped re-asking it says what
+	// happened, and the breadcrumb has to read it. Silence here is what made "empty symbols" the
+	// only symptom anyone could see.
+	test("a server still preparing the file says so in the breadcrumb", async () => {
+		handler = async () => {
+			throw new Error("clangd is still preparing /p/src/main.cpp: no symbols yet");
+		};
+		setLspContext("/p", new Set(["clangd"]));
+		const view = render(
+			<Breadcrumb
+				root="/p"
+				activePath="/p/src/main.cpp"
+				cursor={{ line: 3, character: 2 }}
+				onNavigate={() => {}}
+			/>,
+		);
+
+		await waitFor(() => expect(view.getByText(/still preparing/)).toBeTruthy());
+		expect(view.getByText(/still preparing/).textContent).toContain("no symbols yet");
+		expect(view.getByText("main.cpp")).toBeTruthy();
+	});
 });
