@@ -146,6 +146,10 @@ pub fn run() {
             test_task::run_test,
             settings::read_settings,
             settings::write_settings,
+            settings::read_window_sessions,
+            settings::read_window_session,
+            settings::write_window_session,
+            settings::forget_window_session,
             bookmarks::list_bookmarks,
             bookmarks::toggle_bookmark,
             bookmarks::clear_bookmarks,
@@ -188,6 +192,14 @@ pub fn run() {
             let menu = menu::build_menu(app.handle())?;
             app.set_menu(menu)?;
             dock::install_for(app.handle());
+            // Every launch reopens the whole set, not only an update restart: the kind of start is
+            // not something the app can tell apart, and a restore that depends on it would forget a
+            // window on the launch that happened to be a plain reopen.
+            let failures = windows::restore_windows(app.handle());
+            windows::reveal_main(app.handle());
+            for failure in &failures {
+                eprintln!("quarry window restore: {failure}");
+            }
             Ok(())
         })
         .build(tauri::generate_context!())

@@ -50,6 +50,12 @@ pub struct Settings {
     /// Directory the New project dialog was last pointed at, so it opens there next time.
     #[serde(default)]
     pub new_project_parent: Option<String>,
+    /// Every window that was alive at quit, each with its own project, tabs and geometry.
+    ///
+    /// Empty in a file written before this list existed; [`window_sessions`] reads that as the one
+    /// window the legacy fields describe, so both shapes load without a migration step.
+    #[serde(default, deserialize_with = "deserialize_window_sessions")]
+    pub windows: Vec<WindowSession>,
     /// User-wide preferences: editor, terminal, build profile and panel sizes.
     #[serde(default)]
     pub preferences: Preferences,
@@ -74,6 +80,7 @@ impl Default for Settings {
             run_forms: Vec::new(),
             recent_files: Vec::new(),
             new_project_parent: None,
+            windows: Vec::new(),
             preferences: Preferences::default(),
             extra: serde_json::Map::new(),
         }
@@ -91,44 +98,6 @@ pub fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
 pub fn read_settings(app: AppHandle) -> Result<SettingsRead, String> {
     let path = settings_path(&app)?;
     read_settings_at(&path)
-}
-
-/// Write through a sibling temp file and rename it into place.
-///
-/// `fs::write` truncates first, so a crash, a full disk or a killed process between the truncate and
-/// the last byte leaves an empty or half-written file — and the next launch reads defaults, silently.
-/// A rename is atomic inside one directory, so the file is either the previous one or the new one.
-pub(crate) fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
-    use crate::atomic_write::TempFile;
-
-    // The guard removes the temp on drop, so a failed create, write or flush cannot leave a stray
-    // `.tmp` behind; only a completed rename disarms it.
-    let mut temp = TempFile::sibling(path);
-    {
-        let mut file = temp
-            .create()
-            .map_err(|error| format!("cannot create {}: {error}", temp.path().display()))?;
-        std::io::Write::write_all(&mut file, bytes)
-            .map_err(|error| format!("cannot write {}: {error}", temp.path().display()))?;
-        file.sync_all()
-            .map_err(|error| format!("cannot flush {}: {error}", temp.path().display()))?;
-    }
-    fs::rename(temp.path(), path)
-        .map_err(|error| format!("cannot replace {}: {error}", path.display()))?;
-    temp.disarm();
-    Ok(())
-}
-
-#[tauri::command]
-pub fn write_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
-    let path = settings_path(&app)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|error| format!("cannot create {}: {error}", parent.display()))?;
-    }
-    let text = serde_json::to_string_pretty(&settings)
-        .map_err(|error| format!("cannot serialize settings: {error}"))?;
-    write_atomic(&path, format!("{text}\n").as_bytes())
 }
 
 #[tauri::command]

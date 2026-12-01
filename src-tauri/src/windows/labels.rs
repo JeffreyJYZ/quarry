@@ -7,10 +7,8 @@
 
 /// The label of the window `tauri.conf.json` declares, and the one a first extra window follows.
 ///
-/// Only the tests name it: production reads the live labels from the handle, where `main` is
-/// already present.
-#[cfg(test)]
-pub const MAIN_LABEL: &str = "main";
+/// A legacy single-window file has no label of its own, so its entry takes the [`super::MAIN_LABEL`]
+/// the reopen path adopts; production reads the live labels from the handle.
 
 /// The label for the next window, given the ones already alive.
 ///

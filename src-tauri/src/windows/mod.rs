@@ -9,6 +9,7 @@
 
 mod contract;
 mod labels;
+mod reopen;
 
 #[cfg(test)]
 mod tests;
@@ -17,9 +18,11 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
 pub use contract::*;
 pub use labels::next_label;
+pub use reopen::{restore_windows, reveal_main};
 
-#[cfg(test)]
-pub use labels::MAIN_LABEL;
+/// The label the conf's window carries. Production reads the live labels from the handle; the
+/// constant is what a legacy file's single entry is named, and what the reopen path adopts.
+pub const MAIN_LABEL: &str = "main";
 
 /// Creates a window showing the same frontend as the conf's window, and returns its label.
 ///
