@@ -5,7 +5,11 @@ import VariablesSection from "@/ui/debug/VariablesSection";
 import { PinsSection, WatchPointsSection } from "@/ui/debug/WatchSections";
 import TransportRail from "@/ui/debug/dock/TransportRail";
 import Splitter from "@/ui/layout/Splitter";
-import { useDebugDockWidths } from "@/ui/debug/dock/dockWidths";
+import {
+	BREAKPOINTS_MAX_SHARE,
+	FRAMES_MAX_SHARE,
+	useDebugDockWidths,
+} from "@/ui/debug/dock/dockWidths";
 import { stopLabel, stopLocation } from "@/lib/debug/stopLocation";
 import type { DebugController } from "@/lib/debug/session";
 
@@ -70,7 +74,11 @@ export default function DebugDockBody({
 				<section
 					className="dock-debug-col"
 					aria-label="Frames"
-					style={{ flex: "0 0 auto", width: `${framesWidth}px` }}
+					style={{
+						flex: "0 0 auto",
+						width: `${framesWidth}px`,
+						maxWidth: `${FRAMES_MAX_SHARE * 100}%`,
+					}}
 				>
 					<header className="dock-debug-head">
 						<span className="dock-debug-label">frames</span>
@@ -130,7 +138,11 @@ export default function DebugDockBody({
 				<section
 					className="dock-debug-col"
 					aria-label="Breakpoints"
-					style={{ flex: "0 0 auto", width: `${breakpointsWidth}px` }}
+					style={{
+						flex: "0 0 auto",
+						width: `${breakpointsWidth}px`,
+						maxWidth: `${BREAKPOINTS_MAX_SHARE * 100}%`,
+					}}
 				>
 					<header className="dock-debug-head">
 						<span className="dock-debug-head-group">
@@ -141,19 +153,22 @@ export default function DebugDockBody({
 								</span>
 							)}
 						</span>
-						<button
-							type="button"
-							className="dock-action"
-							disabled={!canAddBreakpoint}
-							title={
-								canAddBreakpoint
-									? "Use the top frame's file and line"
-									: "Stop first"
-							}
-							onClick={debug.addBreakpoint}
-						>
-							Add
-						</button>
+						<span className="dock-debug-head-group">
+							<span className="dock-debug-count">{debug.breakpoints.length}</span>
+							<button
+								type="button"
+								className="dock-action"
+								disabled={!canAddBreakpoint}
+								title={
+									canAddBreakpoint
+										? "Use the top frame's file and line"
+										: "Stop first"
+								}
+								onClick={debug.addBreakpoint}
+							>
+								Add
+							</button>
+						</span>
 					</header>
 					<div className="dock-debug-scroll">
 						<BreakpointsSection debug={debug} />

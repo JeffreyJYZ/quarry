@@ -22,7 +22,12 @@
 	appearance: none;
 }
 
-.settings-search::placeholder {
+/* A hint is text, not a label: every field on the page paints its placeholder with the same muted
+   token. Left to the browser, the grey misses AA on both the field and the panel, and two fields on
+   one page show two different placeholder colours. */
+.settings-search::placeholder,
+.settings-text::placeholder,
+.settings-textarea::placeholder {
 	color: var(--muted);
 	opacity: 0.7;
 }

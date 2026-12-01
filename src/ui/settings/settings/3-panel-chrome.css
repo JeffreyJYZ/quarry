@@ -1,0 +1,17 @@
+/* The dialog's own frame and the states its chrome takes. */
+
+/* The panel keeps a floor while a search narrows its content: without one it collapsed to the height
+   of the result line as the query was typed, so the dialog jumped under the pointer. */
+.settings-panel {
+	min-height: min(360px, 100%);
+}
+
+/* An inactive action has to read as inactive from its surface. The rail background and the same
+   border as an enabled button made it look like the most prominent control on the page, with only
+   its label dimmed to the colour every section label already uses. */
+.settings-body .button:disabled {
+	background: var(--bg);
+	border-color: var(--line);
+	color: var(--muted);
+	cursor: default;
+}
