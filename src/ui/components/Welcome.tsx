@@ -20,7 +20,8 @@ function shortRoot(root: string): string {
  * Empty canvas state: shown whenever no buffer is active.
  *
  * With no project it is the way back in: the projects opened before are one click away, which is
- * what makes reopening yesterday's work cheaper than finding the folder again.
+ * what makes reopening yesterday's work cheaper than finding the folder again. With a project open
+ * and no file chosen the same rows stay available, so switching projects never hides the list.
  */
 export default function Welcome({
 	project,
@@ -57,7 +58,7 @@ export default function Welcome({
 						</li>
 					</ul>
 				) : null}
-				{project === null && recent.length > 0 ? (
+				{recent.length > 0 ? (
 					<div className="welcome-recent">
 						<span className="label">recent projects</span>
 						<ul>
