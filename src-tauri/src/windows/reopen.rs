@@ -64,13 +64,16 @@ fn place(app: &AppHandle, label: &str, geometry: Option<&WindowGeometry>) {
 }
 
 /// Build one window for an entry that has no live window yet.
+///
+/// It is built hidden: the first paint is the restored state, never the empty shell behind it.
 fn build_for(app: &AppHandle, session: &WindowSession) -> Result<(), String> {
     let mut builder =
         WebviewWindowBuilder::new(app, &session.label, WebviewUrl::App(contract::URL.into()))
             .title(contract::TITLE)
             .inner_size(contract::WIDTH, contract::HEIGHT)
             .min_inner_size(contract::MIN_WIDTH, contract::MIN_HEIGHT)
-            .theme(contract::theme());
+            .theme(contract::theme())
+            .visible(contract::VISIBLE);
 
     if let Some(geometry) = &session.geometry
         && let Some((x, y, width, height)) = placeable(app, geometry)
@@ -131,11 +134,36 @@ pub fn restore_windows(app: &AppHandle) -> Vec<String> {
     failures
 }
 
-/// Show and focus the window the conf built, called once the set has been rebuilt around it.
-pub fn reveal_main(app: &AppHandle) {
-    let Some(main) = app.get_webview_window(MAIN_LABEL) else {
-        return;
+/// Show `label` and, when it is the first window, give it the keyboard.
+///
+/// Called by a webview once its restored state is applied, which is what keeps the shell it painted
+/// from being an empty one. The label is its own, so a window never reveals another by accident.
+pub fn show_label(app: &AppHandle, label: &str) -> Result<(), String> {
+    let Some(window) = app.get_webview_window(label) else {
+        return Err(format!("no window labelled `{label}`"));
     };
-    let _ = main.show();
-    let _ = main.set_focus();
+    let _ = window.show();
+    if label == MAIN_LABEL {
+        let _ = window.set_focus();
+    }
+    Ok(())
+}
+
+/// Show every window still hidden once the grace period has run out.
+///
+/// The frontend reveals its own window in the normal case. This is the backstop that keeps a broken
+/// restore from leaving a process running with nothing on screen: a window nobody revealed is shown.
+pub fn schedule_reveal(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(super::REVEAL_GRACE).await;
+        for (label, window) in app.webview_windows() {
+            if !window.is_visible().unwrap_or(false) {
+                let _ = window.show();
+                if label == MAIN_LABEL {
+                    let _ = window.set_focus();
+                }
+            }
+        }
+    });
 }

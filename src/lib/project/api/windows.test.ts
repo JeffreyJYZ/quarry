@@ -24,14 +24,20 @@ describe("window session wrappers", () => {
 		expect(MAIN_WINDOW_LABEL).toBe("main");
 	});
 
-	test("the wrappers invoke the four window-session commands and new_window", () => {
+	test("the wrappers invoke the window-session commands, new_window and the reveal", () => {
 		expect(invokedCommands()).toEqual([
 			"new_window",
 			"read_window_sessions",
 			"read_window_session",
 			"write_window_session",
 			"forget_window_session",
+			// A restored window is built hidden; this is what puts it on screen.
+			"reveal_window",
 		]);
+	});
+
+	test("the reveal passes the label, so a window never shows another", () => {
+		expect(source).toContain('invoke<void>("reveal_window", { label })');
 	});
 
 	// The arguments are what the Rust side deserialises, so the shape is pinned by name rather than

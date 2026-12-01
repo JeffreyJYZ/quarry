@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import { currentWindowLabel } from "@/lib/project/api";
+import { tabStarts } from "@/lib/terminal/tabShape";
 import { DEFAULT_FONT_SIZE } from "@/lib/terminal/fontSize";
 import type { TerminalAppearance } from "@/ui/terminal/appearance";
 import "@/ui/terminal/terminal.css";
@@ -6,6 +8,8 @@ import "@/ui/terminal/xterm.css";
 import { shouldFocusTerminal } from "@/ui/terminal/focusTarget";
 import TerminalHeader from "@/ui/terminal/TerminalHeader";
 import TerminalScreen from "@/ui/terminal/TerminalScreen";
+import { takeRestoredTabs } from "@/ui/terminal/restoredTabs";
+import { publishSessions } from "@/ui/terminal/tabRegistry";
 import { useTerminalTabKeys } from "@/ui/terminal/useTerminalKeys";
 import { useTerminalRestart } from "@/ui/terminal/useTerminalRestart";
 import { useTerminalSessions } from "@/ui/terminal/useTerminalSessions";
@@ -64,11 +68,22 @@ export default function Terminal({
 		onData: send,
 	});
 
-	// Open the first tab once, so the panel is never an empty box.
+	// Open the tabs this window came back with — fresh shells in the directories the entry recorded,
+	// which is the shape a restore can honestly give. A window with nothing parked opens one tab, so
+	// the panel is never an empty box.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: mount only
 	useEffect(() => {
-		void openSession();
+		const restored = takeRestoredTabs(currentWindowLabel());
+		const starts = tabStarts(restored);
+		for (const start of starts) void openSession(start);
 	}, []);
+
+	// The panel owns its sessions, so it publishes their shape for the session snapshot to write.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: publishing is the change, not a value
+	useEffect(() => {
+		const index = sessions.findIndex((session) => session.id === activeId);
+		publishSessions(currentWindowLabel(), sessions, index < 0 ? 0 : index);
+	}, [sessions, activeId]);
 
 	// Selecting a tab, and a fresh PTY inside it, both hand the keyboard to the shell.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the PTY id is the trigger, not a value

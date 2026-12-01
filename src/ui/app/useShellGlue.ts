@@ -159,7 +159,7 @@ export function useShellGlue(options: GlueOptions) {
 		onNotice,
 	});
 
-	useSessionPersistence({
+	const { restoring } = useSessionPersistence({
 		snapshotRef,
 		setters: {
 			onPreferences: settings.restorePreferences,
@@ -168,6 +168,7 @@ export function useShellGlue(options: GlueOptions) {
 			onGitOpen: panels.setGitOpen,
 			onTerminalOpen: panels.setTerminalOpen,
 			onDisasmOpen: panels.setDisasmOpen,
+			onSplit: split.restore,
 			onPanelOpen: panels.setPanelOpen,
 			onRecentRoots: workspace.setRecentRoots,
 			onRecentFiles: workspace.setRecentFiles,
@@ -181,7 +182,6 @@ export function useShellGlue(options: GlueOptions) {
 			onNotice: settings.onNotice,
 		},
 	});
-
 	const dispatchRef = useRef<(id: string) => void>(() => {});
 	dispatchRef.current = (id: string) => {
 		if (id === "open-settings") {
@@ -196,5 +196,5 @@ export function useShellGlue(options: GlueOptions) {
 
 	useShellEffects(runCommand);
 
-	return { commands, runCommand, runDebug };
+	return { commands, runCommand, runDebug, restoring };
 }

@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
 	currentWindowLabel,
 	readWindowSession,
+	revealWindow,
 	writeWindowSession,
 	type WindowSession,
 } from "@/lib/project/api";
@@ -14,6 +15,8 @@ import type { SessionSnapshot } from "@/ui/app/sessionSettings";
 import type { DockTab } from "@/ui/tests/TestsDock";
 import { isDockTab } from "@/ui/tests/parts";
 import { restoreWindow } from "@/ui/app/sessionRestore";
+import { finishRestore } from "@/ui/app/finishRestore";
+import { parkRestoredTabs } from "@/ui/terminal/restoredTabs";
 import { readUserWide, writeUserWide } from "@/ui/app/sessionUserWide";
 import { snapshotSignature } from "@/ui/app/sessionSignature";
 import { currentGeometry } from "@/ui/app/windowGeometry";
@@ -37,6 +40,8 @@ export type SessionSetters = {
 	onRecentFiles: (value: string[]) => void;
 	onNewProjectParent: (value: string) => void;
 	onDockTab: (value: DockTab) => void;
+	/** Put back the editor split the entry recorded: whether it was open, and what it showed. */
+	onSplit: (open: boolean, path: string | null) => void;
 	onRunConfigurations: (value: RunConfiguration[]) => void;
 	onRunForms: (value: RunFormEntry[]) => void;
 	onProject: (value: ProjectInfo) => void;
@@ -56,8 +61,13 @@ export type SessionSetters = {
 export function useSessionPersistence(options: {
 	snapshotRef: React.RefObject<SessionSnapshot>;
 	setters: SessionSetters;
-}): { restoredRef: React.RefObject<boolean>; preserved: React.RefObject<Record<string, unknown>> } {
+}): {
+	restoredRef: React.RefObject<boolean>;
+	restoring: boolean;
+	preserved: React.RefObject<Record<string, unknown>>;
+} {
 	const { snapshotRef, setters } = options;
+	const [restoring, setRestoring] = useState(true);
 	const restoredRef = useRef(false);
 	const preserved = useRef<Record<string, unknown>>({});
 	const label = useRef(currentWindowLabel());
@@ -68,19 +78,25 @@ export function useSessionPersistence(options: {
 	useEffect(() => {
 		let cancelled = false;
 		const isCancelled = () => cancelled;
-		void (async () => {
-			try {
+		void finishRestore({
+			run: async () => {
 				preserved.current = await readUserWide(setters);
 				if (cancelled) return;
 				const session = await readWindowSession(label.current);
 				if (cancelled) return;
 				failedRoot.current = await restoreThisWindow(session, setters, isCancelled);
-			} catch (error) {
-				if (!cancelled) setters.onNotice(describeError(error));
-			} finally {
-				if (!cancelled) restoredRef.current = true;
-			}
-		})();
+			},
+			// The window was built hidden: showing it is what puts a restored shell on screen, and a
+			// restore that threw still gets one rather than a process with nothing visible.
+			reveal: () => revealWindow(label.current),
+			onFailure: (message) => {
+				if (!cancelled) setters.onNotice(message);
+			},
+		}).then(() => {
+			restoredRef.current = true;
+			// The shell mounts already holding the restored state, so the first frame is not empty.
+			if (!cancelled) setRestoring(false);
+		});
 		return () => {
 			cancelled = true;
 		};
@@ -130,7 +146,7 @@ export function useSessionPersistence(options: {
 		return () => document.removeEventListener("visibilitychange", handleVisibility);
 	}, []);
 
-	return { restoredRef, preserved };
+	return { restoredRef, restoring, preserved };
 }
 
 /**
@@ -150,8 +166,15 @@ async function restoreThisWindow(
 	setters.onGitOpen(session.gitOpen);
 	setters.onTerminalOpen(session.terminalOpen);
 	setters.onDisasmOpen(session.disasmOpen);
+	setters.onSplit(session.splitOpen, session.splitPath);
 	setters.onPanelOpen(session.dockExpanded);
 	setters.onDockTab(isDockTab(session.dockTab) ? session.dockTab : "problems");
+	// The terminal panel mounts lazily, after this has finished, so its shape waits for it here. The
+	// tabs come back as fresh shells in their own directories: a process is never restored.
+	parkRestoredTabs(currentWindowLabel(), {
+		tabs: session.terminals,
+		active: session.activeTerminal,
+	});
 	const result = await restoreWindow(
 		session,
 		{

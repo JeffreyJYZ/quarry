@@ -12,6 +12,9 @@ const settings: Settings = {
 	activeFile: null,
 };
 
+/** Every label the restore revealed: the window was built hidden and this is what shows it. */
+const revealed: string[] = [];
+
 const windows: WindowSession[] = [
 	{
 		label: "main",
@@ -22,6 +25,10 @@ const windows: WindowSession[] = [
 		gitOpen: false,
 		terminalOpen: false,
 		disasmOpen: false,
+		splitOpen: false,
+		splitPath: null,
+		terminals: [],
+		activeTerminal: 0,
 		dockExpanded: null,
 		dockTab: "problems",
 		geometry: null,
@@ -40,6 +47,9 @@ mock.module("@/lib/project/api", () => ({
 	}),
 	writeSettings: async () => {},
 	writeWindowSession: async () => {},
+	revealWindow: async (label: string) => {
+		revealed.push(label);
+	},
 	currentWindowLabel: () => "main",
 	readWindowSession: async (label: string) =>
 		windows.find((session) => session.label === label) ?? null,
@@ -53,8 +63,9 @@ mock.module("@/lib/project/api", () => ({
 }));
 
 import { useSessionPersistence } from "@/ui/app/useSessionPersistence";
+import { takeRestoredTabs } from "@/ui/terminal/restoredTabs";
 
-function settersOf(buffers: FileBuffer[], notices: string[]) {
+function settersOf(buffers: FileBuffer[], notices: string[], splits: unknown[] = []) {
 	return {
 		onPreferences: () => {},
 		onKeybindings: () => {},
@@ -67,6 +78,9 @@ function settersOf(buffers: FileBuffer[], notices: string[]) {
 		onRecentFiles: () => {},
 		onNewProjectParent: () => {},
 		onDockTab: () => {},
+		onSplit: (open: boolean, path: string | null) => {
+			splits.push({ open, path });
+		},
 		onRunConfigurations: () => {},
 		onRunForms: () => {},
 		onProject: () => {},
@@ -95,5 +109,44 @@ describe("useSessionPersistence restore", () => {
 
 		expect(buffers.map((buffer) => buffer.path)).toEqual(["/p/a.rs", "/p/b.rs"]);
 		expect(notices).toEqual(["could not reopen 1 tab: too-big.rs: File is too large to open"]);
+		// The window was built hidden, so the restore must have shown it.
+		expect(revealed).toContain("main");
+	});
+
+	test("the split is put back and the terminal tabs wait for the panel that draws them", async () => {
+		const base = windows[0];
+		if (base === undefined) throw new Error("the fixture window is missing");
+		windows[0] = {
+			...base,
+			openFiles: ["/p/a.rs", "/p/b.rs"],
+			splitOpen: true,
+			splitPath: "/p/b.rs",
+			terminals: [
+				{ title: "build", cwd: "/p" },
+				{ title: null, cwd: "/p/src" },
+			],
+			activeTerminal: 1,
+		};
+		const buffers: FileBuffer[] = [];
+		const splits: { open: boolean; path: string | null }[] = [];
+		const snapshotRef = { current: null } as unknown as RefObject<SessionSnapshot>;
+
+		const { result } = renderHook(() =>
+			useSessionPersistence({
+				snapshotRef,
+				setters: settersOf(buffers, [], splits),
+			}),
+		);
+		await waitFor(() => expect(result.current.restoring).toBe(false));
+		windows[0] = base;
+
+		expect(splits).toEqual([{ open: true, path: "/p/b.rs" }]);
+		expect(takeRestoredTabs("main")).toEqual({
+			tabs: [
+				{ title: "build", cwd: "/p" },
+				{ title: null, cwd: "/p/src" },
+			],
+			active: 1,
+		});
 	});
 });

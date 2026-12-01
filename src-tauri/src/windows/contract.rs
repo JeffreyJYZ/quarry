@@ -29,6 +29,13 @@ pub const DARK: bool = true;
 /// The conf's `hiddenTitle`: the title bar is an overlay, so the title itself is not drawn.
 pub const HIDDEN_TITLE: bool = true;
 
+/// Whether a window is on screen the moment it is built.
+///
+/// False: a window's first frame must be its restored state, never the empty shell a restore then
+/// fills in. The frontend shows its own window once that state is applied, and the backend shows one
+/// nobody revealed, so a failed restore still gets a window.
+pub const VISIBLE: bool = false;
+
 /// The frontend entry a window loads. The conf declares no `url`, which means this same default.
 pub const URL: &str = "index.html";
 

@@ -119,4 +119,32 @@ describe("the split editor's state", () => {
 		act(() => h.api().setWidth(9999));
 		expect(h.api().width).toBe(PANEL_LIMITS.splitWidth.max);
 	});
+
+	test("a restored window comes back with its split open on the file it showed", () => {
+		// Three files, so the fallback answer (`pickOther` → the last other tab) is a different one
+		// than the stored path: the test tells a restore apart from a fresh pick.
+		const buffers = [buffer("/p/a.rs"), buffer("/p/b.rs"), buffer("/p/c.rs")];
+		const h = harness({ buffers, activePath: "/p/a.rs" });
+		act(() => h.api().restore(true, "/p/b.rs"));
+		expect(h.api().open).toBe(true);
+		expect(h.api().path).toBe("/p/b.rs");
+	});
+
+	test("a stored split whose file is no longer open empties instead of showing nothing that exists", () => {
+		const buffers = [buffer("/p/a.rs")];
+		const h = harness({ buffers, activePath: "/p/a.rs" });
+		act(() => h.api().restore(true, "/p/gone.rs"));
+		expect(h.api().open).toBe(true);
+		expect(h.api().path).toBeNull();
+	});
+
+	test("a window that had no split stays closed", () => {
+		const h = harness({
+			buffers: [buffer("/p/a.rs"), buffer("/p/b.rs")],
+			activePath: "/p/a.rs",
+		});
+		act(() => h.api().restore(false, null));
+		expect(h.api().open).toBe(false);
+		expect(h.api().path).toBeNull();
+	});
 });
