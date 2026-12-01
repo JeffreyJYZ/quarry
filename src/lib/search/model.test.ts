@@ -84,6 +84,16 @@ describe("applyReplacement", () => {
 		const opts = { caseSensitive: true, regex: false, wholeWord: false };
 		expect(applyReplacement("Foo foo", "foo", "BAR", opts)).toBe("Foo BAR");
 	});
+	// Smart case: the backend matches `Needle` exactly when the toggle is off, so a preview that
+	// rewrote `needle` too showed an edit the writer would never make.
+	test("smart case keeps an uppercase query exact while the toggle is off", () => {
+		const opts = { caseSensitive: false, regex: false, wholeWord: false, smartCase: true };
+		expect(applyReplacement("Needle needle", "Needle", "qux", opts)).toBe("qux needle");
+	});
+	test("a lowercase query still matches either case, like the backend", () => {
+		const opts = { caseSensitive: false, regex: false, wholeWord: false, smartCase: true };
+		expect(applyReplacement("Needle needle", "needle", "qux", opts)).toBe("qux qux");
+	});
 });
 
 describe("buildPreview", () => {
@@ -97,11 +107,47 @@ describe("buildPreview", () => {
 		expect(r.lines[0].newText).toBe("z y");
 		expect(r.truncated).toBe(false);
 	});
+
+	// The backend reports one match per occurrence; the writer rewrites a line once, so listing that
+	// line twice read as two separate edits that never happen.
+	test("two occurrences on one line are one preview entry", () => {
+		const r = buildPreview(
+			[
+				{ path: "a.rs", line: 1, text: "x x" },
+				{ path: "a.rs", line: 1, text: "x x" },
+			],
+			"x",
+			"z",
+			{ caseSensitive: false, regex: false, wholeWord: false },
+		);
+		expect(r.lines).toHaveLength(1);
+		expect(r.lines[0]?.newText).toBe("z z");
+	});
+
+	test("the same line number in two files stays two entries", () => {
+		const r = buildPreview(
+			[
+				{ path: "a.rs", line: 1, text: "x" },
+				{ path: "b.rs", line: 1, text: "x" },
+			],
+			"x",
+			"z",
+			{ caseSensitive: false, regex: false, wholeWord: false },
+		);
+		expect(r.lines).toHaveLength(2);
+	});
 });
 
 describe("isPreviewStale", () => {
 	test("stale when query changed", () => {
 		expect(isPreviewStale({ query: "a", replacement: "b" }, "c", "b")).toBe(true);
+	});
+	// The preview lists the files and text one set of toggles would produce; replacing under another
+	// set writes something else, so the preview has to be redone.
+	test("stale when a toggle changed after the preview", () => {
+		const snapshot = { query: "a", replacement: "b", flags: "false|true|false" };
+		expect(isPreviewStale(snapshot, "a", "b", "false|true|false")).toBe(false);
+		expect(isPreviewStale(snapshot, "a", "b", "true|true|false")).toBe(true);
 	});
 	test("stale when replacement changed", () => {
 		expect(isPreviewStale({ query: "a", replacement: "b" }, "a", "c")).toBe(true);

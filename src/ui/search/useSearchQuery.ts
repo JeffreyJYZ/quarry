@@ -11,7 +11,7 @@ import {
 	transformQuery,
 } from "@/lib/search/model";
 import { whenCurrent } from "@/lib/search/stale";
-import { invalidQuery, searchSession } from "./parts";
+import { invalidQuery, rowsAreStale, searchSession } from "./parts";
 
 export type SearchQuery = {
 	query: string;
@@ -24,6 +24,8 @@ export type SearchQuery = {
 	active: number;
 	setActive: Dispatch<SetStateAction<number>>;
 	ranQuery: string | null;
+	/** The rows belong to a query the input no longer holds, so they must not be listed or opened. */
+	stale: boolean;
 	trimmed: string;
 	invalid: boolean;
 	groups: SearchGroup[];
@@ -54,6 +56,7 @@ export function useSearchQuery({
 	const [busy, setBusy] = useState(false);
 	const [active, setActive] = useState(0);
 	const [ranQuery, setRanQuery] = useState<string | null>(null);
+	const [ranFlags, setRanFlags] = useState<string | null>(null);
 	const inputRef = useRef<HTMLInputElement | null>(null);
 	const listRef = useRef<HTMLDivElement | null>(null);
 	const sequence = useRef(0);
@@ -66,6 +69,8 @@ export function useSearchQuery({
 	const rows = useMemo(() => groups.flatMap((group) => group.rows), [groups]);
 
 	const invalid = invalidQuery(query, options, wholeWord);
+
+	const flagSignature = `${options.caseSensitive}|${options.regex}|${options.wholeWord}`;
 
 	const run = useCallback(
 		async (value: string) => {
@@ -107,6 +112,7 @@ export function useSearchQuery({
 				whenCurrent(ticket, sequence.current, () => {
 					setReport(result);
 					setRanQuery(next);
+					setRanFlags(flagSignature);
 					setActive(0);
 				});
 			} catch (failure) {
@@ -120,7 +126,7 @@ export function useSearchQuery({
 				whenCurrent(ticket, sequence.current, () => setBusy(false));
 			}
 		},
-		[root, options, wholeWord],
+		[root, options, wholeWord, flagSignature],
 	);
 
 	useEffect(() => {
@@ -144,8 +150,17 @@ export function useSearchQuery({
 
 	const trimmed = query.trim();
 
+	const stale = rowsAreStale(report, ranQuery, trimmed);
+
 	const submit = () => {
-		if (trimmed === "" || report === null || ranQuery !== trimmed) {
+		// A toggle changed since this query ran, so the rows describe another set of flags: re-run
+		// instead of opening whichever row used to be first.
+		if (
+			trimmed === "" ||
+			report === null ||
+			ranQuery !== trimmed ||
+			ranFlags !== flagSignature
+		) {
 			void run(trimmed);
 			return;
 		}
@@ -166,6 +181,7 @@ export function useSearchQuery({
 		active,
 		setActive,
 		ranQuery,
+		stale,
 		trimmed,
 		invalid,
 		groups,

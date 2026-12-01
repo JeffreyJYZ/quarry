@@ -24,3 +24,18 @@ export function invalidQuery(query: string, options: SearchOptions, wholeWord: b
 	}
 	return false;
 }
+
+/**
+ * Whether the listed rows answer a query the input no longer holds.
+ *
+ * Without this the palette keeps showing the previous query's matches under newly typed text, and a
+ * click opens a row that describes something else. A report with nothing typed yet is also stale.
+ */
+export function rowsAreStale(
+	report: { matches: unknown[] } | null,
+	ranQuery: string | null,
+	trimmed: string,
+): boolean {
+	if (trimmed === "") return report !== null;
+	return report !== null && ranQuery !== trimmed;
+}

@@ -35,7 +35,7 @@ export function SearchHead({
 				title={title}
 				spellCheck={false}
 				autoComplete="off"
-				onChange={(event) => onQueryChange(event.target.value)}
+				onInput={(event) => onQueryChange(event.currentTarget.value)}
 				onKeyDown={(event) => {
 					if (event.key === "ArrowDown") {
 						event.preventDefault();

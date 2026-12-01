@@ -1,4 +1,4 @@
-import { resultSummary, searchFlags } from "@/lib/search/model";
+import { previewFlags, resultSummary, searchFlags } from "@/lib/search/model";
 import type { FileBuffer } from "@/lib/project/buffer";
 import { useDialogFocus } from "@/ui/app/useDialogFocus";
 import "@/ui/search/search.css";
@@ -18,6 +18,13 @@ export type SearchPaletteProps = {
 	initialQuery?: string;
 	/** Open buffers, so a replace never overwrites a dirty tab. */
 	buffers?: readonly FileBuffer[];
+	/**
+	 * Files the replace rewrote on disk, so the app can drop its in-memory copy.
+	 *
+	 * Without it an open tab keeps the pre-replace text, and the next save writes that back over the
+	 * replacement. The palette names the paths; reloading is the app's job.
+	 */
+	onFilesReplaced?: (paths: string[]) => void;
 };
 
 export default function SearchPalette({
@@ -26,6 +33,7 @@ export default function SearchPalette({
 	onClose,
 	initialQuery,
 	buffers = [],
+	onFilesReplaced,
 }: SearchPaletteProps) {
 	const toggles = useSearchToggles();
 	const search = useSearchQuery({
@@ -41,6 +49,7 @@ export default function SearchPalette({
 		report: search.report,
 		options: toggles.options,
 		buffers,
+		onFilesReplaced,
 		setBusy: search.setBusy,
 		setError: search.setError,
 	});
@@ -61,6 +70,10 @@ export default function SearchPalette({
 	} else if (search.invalid) {
 		state = "invalid regular expression";
 		stateClass = "search-state error";
+	} else if (search.stale) {
+		// The input changed since the last run: say so rather than listing rows that answer the
+		// previous query.
+		state = "Press Enter to search this project.";
 	} else if (search.report === null) {
 		state = "Press Enter to search this project.";
 	} else if (search.report.matches.length === 0) {
@@ -105,6 +118,7 @@ export default function SearchPalette({
 				onReplaceAll={() => void replace.doReplaceAll()}
 				preview={replace.preview}
 				trimmed={search.trimmed}
+				flags={previewFlags(toggles.options)}
 				summary={replace.replaceSummary}
 			/>
 
@@ -112,7 +126,7 @@ export default function SearchPalette({
 				{state}
 			</p>
 
-			{search.rows.length > 0 ? (
+			{search.rows.length > 0 && !search.stale ? (
 				<SearchResults
 					groups={search.groups}
 					active={search.active}

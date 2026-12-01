@@ -161,6 +161,9 @@ export default function EditorColumn({ model }: { model: ShellModel }) {
 				groups={SHORTCUT_GROUPS}
 				onOpenMatch={workspace.handleOpenMatch}
 				onOpenQuick={workspace.handleOpenQuick}
+				// The backend rewrote these files on disk; take the new text now rather than waiting
+				// for the watcher, so a save in that window cannot revert the replacement.
+				onFilesReplaced={(paths) => void workspace.applyExternalChanges(paths)}
 				onCloseSearch={() => overlays.setSearchOpen(false)}
 				onCloseQuick={() => overlays.setQuickOpenOpen(false)}
 				onCloseShortcuts={() => overlays.setShortcutsOpen(false)}

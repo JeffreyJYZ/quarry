@@ -2,7 +2,6 @@ import { directoryOf, fileName } from "@/lib/project/paths";
 import type { SearchMatch, SearchReport } from "@/lib/project/api";
 
 import { SEARCH_RENDER_LIMIT } from "@/lib/consts/search";
-import { applyReplacement } from "@/lib/search/replace";
 import type { SearchOptions } from "@/lib/search/replace";
 
 /** Rows the palette renders no matter how many matches the backend returned. */
@@ -13,6 +12,8 @@ const LINE_CLIP = 240;
 
 export type { SearchOptions } from "@/lib/search/replace";
 
+export { buildPreview, isPreviewStale, PREVIEW_LIMIT, previewFlags } from "@/lib/search/preview";
+export type { PreviewLine, PreviewSnapshot } from "@/lib/search/preview";
 export { applyReplacement } from "@/lib/search/replace";
 
 const encoder = new TextEncoder();
@@ -121,65 +122,4 @@ export function resultSummary(report: SearchReport, rendered: number, fileCount:
 	const total = report.truncated ? `${rendered}+` : `${rendered}`;
 	const suffix = report.truncated ? " (truncated)" : "";
 	return `${total} results in ${fileCount} files${suffix} · ${report.durationMs} ms`;
-}
-
-/** Cap on preview lines. */
-import { PREVIEW_LIMIT } from "@/lib/consts/search";
-
-export { PREVIEW_LIMIT } from "@/lib/consts/search";
-
-export type PreviewLine = {
-	path: string;
-	line: number;
-	oldText: string;
-	newText: string;
-};
-
-export type PreviewSnapshot = {
-	query: string;
-	replacement: string;
-	lines: PreviewLine[];
-	truncated: boolean;
-};
-
-/**
- * Apply one replacement to a single line. Regex mode honours `$1`/`${name}` capture references;
- * literal mode inserts the replacement verbatim. Toggles come through options.
- */
-export function buildPreview(
-	matches: { path: string; line: number; text: string }[],
-	query: string,
-	replacement: string,
-	options: SearchOptions,
-	limit: number = PREVIEW_LIMIT,
-): { lines: PreviewLine[]; truncated: boolean } {
-	const lines: PreviewLine[] = [];
-	let truncated = false;
-	for (const m of matches) {
-		if (lines.length >= limit) {
-			truncated = true;
-			break;
-		}
-		lines.push({
-			path: m.path,
-			line: m.line,
-			oldText: m.text,
-			newText: applyReplacement(m.text, query, replacement, options),
-		});
-	}
-	if (matches.length > limit) {
-		truncated = true;
-	}
-	return { lines, truncated };
-}
-
-export function isPreviewStale(
-	snapshot: { query: string; replacement: string } | null,
-	query: string,
-	replacement: string,
-): boolean {
-	if (snapshot === null) {
-		return true;
-	}
-	return snapshot.query !== query || snapshot.replacement !== replacement;
 }

@@ -19,7 +19,9 @@ export function useSearchToggles(): SearchToggles {
 	const [wholeWord, setWholeWord] = useState(searchSession.wholeWord);
 
 	const options = useMemo<SearchOptions>(
-		() => ({ caseSensitive, regex, wholeWord }),
+		// The palette sends the same pattern to search and to replace, and both commands run smart
+		// case, so the preview and the writer have to compile with it too.
+		() => ({ caseSensitive, regex, wholeWord, smartCase: true }),
 		[caseSensitive, regex, wholeWord],
 	);
 
