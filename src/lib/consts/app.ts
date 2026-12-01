@@ -94,6 +94,11 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
 		entries: [
 			{ keys: ["Cmd", "P"], action: "Quick open by file name", menu: true },
 			{
+				keys: ["Cmd", "Shift", "O"],
+				action: "Quick open by file name",
+				note: "CLion's Go to File chord, kept as an alias of Cmd+P rather than a second picker.",
+			},
+			{
 				keys: ["Cmd", "Shift", "E"],
 				action: "Reveal active file in explorer",
 				menu: true,

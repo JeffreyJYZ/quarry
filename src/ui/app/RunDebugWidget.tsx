@@ -106,7 +106,7 @@ export default function RunDebugWidget({
 			<button
 				type="button"
 				className="run-debug-action run-debug-stop"
-				title="Stop (Cmd+F2)"
+				title="Stop (Ctrl+F2)"
 				aria-label="Stop"
 				disabled={!live}
 				onClick={runDebug.stop}
