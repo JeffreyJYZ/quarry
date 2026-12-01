@@ -29,6 +29,8 @@ export function useDiagnosticsState(options: {
 	running: ReadonlySet<ServerKind>;
 	/** The same end-of-session event, for the status chip rather than for findings. */
 	onServerEnd?: (kind: ServerKind) => void;
+	/** A server stopped; the shell turns this into the one message a still-open window sees. */
+	onServerStopped?: (server: string) => void;
 	onError: (message: string) => void;
 }) {
 	const [server, setServer] = useState<DiagnosticMap>(() => new Map());
@@ -48,8 +50,11 @@ export function useDiagnosticsState(options: {
 			if (!isServerKind(server)) return;
 			applyEvent({ type: "session-end", kind: server });
 			options.onServerEnd?.(server);
+			// A server that stopped on its own is reported once; a deliberate restart reports through
+			// the restart's own progress line instead, and the shell decides which this was.
+			options.onServerStopped?.(server);
 		},
-		[applyEvent, options.onServerEnd],
+		[applyEvent, options.onServerEnd, options.onServerStopped],
 	);
 
 	useDiagnosticsFeed({
