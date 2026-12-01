@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { type KeybindingMap } from "@/lib/keybindings/model";
+import { setChords } from "@/lib/keybindings/store";
 import { DEFAULT_PANEL_SIZES, type PanelName, resizePanel } from "@/lib/layout/model";
 import {
 	readProjectSettings,
@@ -7,6 +9,8 @@ import {
 	writeProjectSettings,
 } from "@/lib/project/api";
 import { describeError } from "@/lib/project/errors";
+import { normalizeKeybindings } from "@/lib/keybindings/bindings";
+import { normalizePreferences } from "@/lib/settings/model";
 import {
 	DEFAULT_PREFERENCES,
 	DEFAULT_PROJECT_SETTINGS,
@@ -32,6 +36,9 @@ export function useSettings(options: {
 }) {
 	const { root, onNotice, onOpenSettings } = options;
 	const [preferences, setPreferences] = useState<Preferences>(DEFAULT_PREFERENCES);
+	/** The user's rebindings, defaults filled in; held here so persistence writes them back. */
+	/** The overrides this run holds; an untouched command falls back to its documented chord. */
+	const [keybindings, setKeybindings] = useState<KeybindingMap>({});
 	const [projectSettings, setProjectSettings] = useState<ProjectSettings | null>(null);
 	const [report, setReport] = useState<ToolchainReport | null>(null);
 	const writeQueue = useRef<Promise<void>>(Promise.resolve());
@@ -126,6 +133,33 @@ export function useSettings(options: {
 		return () => window.removeEventListener("keydown", handleKeyDown);
 	}, [onOpenSettings]);
 
+	/** Publish a rebinding to the keystroke store, so it applies without a restart. */
+	const applyKeybindings = useCallback((next: KeybindingMap) => {
+		setKeybindings(next);
+		setChords(next);
+	}, []);
+
+	/** The restored preferences, normalised the same way a page edit is. */
+	const restorePreferences = useCallback((next: Preferences | undefined) => {
+		setPreferences(normalizePreferences(next));
+	}, []);
+
+	/** The restored rebindings, with the documented chords filled in around them. */
+	const restoreKeybindings = useCallback(
+		(next: KeybindingMap) => {
+			applyKeybindings(normalizeKeybindings(next));
+		},
+		[applyKeybindings],
+	);
+
+	/**
+	 * The restored map arrives after the first render, so the store has to be told twice: once with
+	 * the defaults this hook starts from and once with whatever the file held.
+	 */
+	useEffect(() => {
+		setChords(keybindings);
+	}, [keybindings]);
+
 	const effective = effectivePreferences(preferences, projectSettings);
 	// Painting happens in the hook, so a switch from the settings page repaints without a reload.
 	const theme = useTheme(preferences);
@@ -133,6 +167,10 @@ export function useSettings(options: {
 	return {
 		preferences,
 		setPreferences,
+		keybindings,
+		setKeybindings: applyKeybindings,
+		restorePreferences,
+		restoreKeybindings,
 		projectSettings,
 		handleProjectSettingsChange,
 		applyBuildProfile,

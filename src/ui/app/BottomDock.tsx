@@ -86,6 +86,9 @@ export type PaletteProps = {
 	quickOpenOpen: boolean;
 	shortcutsOpen: boolean;
 	groups: ShortcutGroup[];
+	/** The chords in force, and the one callback that persists a change. */
+	bindings: import("@/lib/keybindings/model").KeybindingMap;
+	onBindingsChange: (next: import("@/lib/keybindings/model").KeybindingMap) => void;
 	commandOpen: boolean;
 	openPaths: Set<string>;
 	buffers: Buffer[];
@@ -128,7 +131,12 @@ export function Palettes(props: PaletteProps) {
 				</Suspense>
 			) : null}
 			{props.shortcutsOpen ? (
-				<ShortcutSheet groups={props.groups} onClose={props.onCloseShortcuts} />
+				<ShortcutSheet
+					groups={props.groups}
+					bindings={props.bindings}
+					onChange={props.onBindingsChange}
+					onClose={props.onCloseShortcuts}
+				/>
 			) : null}
 			<Suspense fallback={null}>
 				<CommandPalette

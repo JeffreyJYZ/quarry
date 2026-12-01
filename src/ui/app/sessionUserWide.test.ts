@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 import type { Settings } from "@/lib/project/api";
 import { DEFAULT_PREFERENCES } from "@/lib/consts/settings";
 import type { SessionSnapshot } from "@/ui/app/sessionSettings";
+import { defaultKeybindings } from "@/lib/keybindings/model";
 
 const written: Settings[] = [];
 const preserved: Record<string, unknown> = {
@@ -37,6 +38,7 @@ function snapshot(): SessionSnapshot {
 		runConfigurations: [],
 		runForms: [],
 		preferences: DEFAULT_PREFERENCES,
+		keybindings: defaultKeybindings(),
 		recentFiles: [],
 		newProjectParent: "",
 	};

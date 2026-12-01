@@ -1,7 +1,8 @@
 import { useEffect } from "react";
+import { matchesAction } from "@/lib/keybindings/store";
 
 /**
- * Cmd+L asks for a line number.
+ * Ask for a line number.
  *
  * It lives outside the CLion keymap's window listener because that one ignores keys while the editor
  * has focus, and jumping to a line is exactly what a reader wants with the caret in the file. It
@@ -16,8 +17,7 @@ export function useGotoLineKey({
 }) {
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
-			if (!event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-			if (event.key.toLowerCase() !== "l") return;
+			if (!matchesAction(event, "Go to line")) return;
 			if (activePath === null) return;
 			event.preventDefault();
 			open();

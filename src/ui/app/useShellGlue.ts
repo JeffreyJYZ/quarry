@@ -21,7 +21,6 @@ import { useRunDebug } from "@/ui/app/useRunDebug";
 import { useShellEffects } from "@/ui/app/useShellEffects";
 import { useTestRefresh } from "@/ui/app/useTestRefresh";
 import { useSessionPersistence } from "@/ui/app/useSessionPersistence";
-import { normalizePreferences } from "@/lib/settings/model";
 import { launchFailureLines } from "@/lib/run/failureLines";
 
 export type GlueOptions = {
@@ -163,7 +162,8 @@ export function useShellGlue(options: GlueOptions) {
 	useSessionPersistence({
 		snapshotRef,
 		setters: {
-			onPreferences: (next) => settings.setPreferences(normalizePreferences(next)),
+			onPreferences: settings.restorePreferences,
+			onKeybindings: settings.restoreKeybindings,
 			onRailCollapsed: panels.setRailCollapsed,
 			onGitOpen: panels.setGitOpen,
 			onTerminalOpen: panels.setTerminalOpen,

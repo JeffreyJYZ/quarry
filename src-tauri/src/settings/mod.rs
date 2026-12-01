@@ -25,6 +25,9 @@ pub use deserialize_terminal_prefs::*;
 mod preferences;
 pub use preferences::*;
 
+mod keybindings;
+pub use keybindings::*;
+
 mod project_settings;
 pub use project_settings::*;
 

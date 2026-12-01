@@ -116,7 +116,7 @@ describe("split editor", () => {
 			},
 		}).find((entry) => entry.id === "toggle-split");
 		expect(command?.label).toBe("Split editor right");
-		expect(command?.hint).toBe("Cmd+`");
+		expect(command?.hint).toBe("Cmd+\\");
 		expect(command?.disabled).toBe(false);
 		command?.run();
 		expect(toggled).toBe(1);

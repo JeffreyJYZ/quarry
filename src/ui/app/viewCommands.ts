@@ -32,7 +32,7 @@ export function viewCommands(context: CommandContext): Command[] {
 		{
 			id: "toggle-split",
 			label: "Split editor right",
-			hint: "Cmd+`",
+			hint: "Cmd+\\",
 			disabled: root === null,
 			run: context.toggleSplit,
 		},

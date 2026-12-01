@@ -30,6 +30,7 @@ export function useShellSnapshot(args: {
 		runConfigurations: runs.configurations,
 		runForms: runs.runForms,
 		preferences: settings.preferences,
+		keybindings: settings.keybindings,
 		recentFiles: workspace.recentFiles,
 		newProjectParent: panels.newProjectParent,
 	}));

@@ -6,9 +6,13 @@ import { settingsFromSnapshot } from "@/ui/app/sessionSettings";
 import type { DockTab } from "@/ui/tests/TestsDock";
 import { isDockTab } from "@/ui/tests/parts";
 import { normalizePreferences } from "@/lib/settings/model";
+import { normalizeKeybindings } from "@/lib/keybindings/bindings";
+import type { KeybindingMap } from "@/lib/keybindings/model";
 
 export type UserWideSetters = {
 	onPreferences: (value: Settings["preferences"]) => void;
+	/** Rebindings restored from the file, or the documented chords when it held none. */
+	onKeybindings: (value: KeybindingMap) => void;
 	onRailCollapsed: (value: boolean) => void;
 	onGitOpen: (value: boolean) => void;
 	onPanelOpen: (value: boolean | null) => void;
@@ -32,6 +36,7 @@ export async function readUserWide(setters: UserWideSetters): Promise<Record<str
 	// A repaired file reports through the one notice channel; the snapshot stays a Settings.
 	const settings = await readSettings((message) => setters.onNotice(message));
 	setters.onPreferences(normalizePreferences(settings.preferences));
+	setters.onKeybindings(normalizeKeybindings(settings.keybindings));
 	setters.onRecentRoots(settings.recentRoots ?? []);
 	setters.onRecentFiles(settings.recentFiles ?? []);
 	setters.onNewProjectParent(settings.newProjectParent ?? "");

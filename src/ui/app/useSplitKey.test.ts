@@ -7,7 +7,7 @@ import { isSplitChord } from "@/ui/app/useSplitKey";
 const REPO_ROOT = join(import.meta.dir, "../../..");
 const RUST_MENU = "src-tauri/src/menu/mod.rs";
 
-const CHORD = { key: "`", metaKey: true, ctrlKey: false, altKey: false, shiftKey: false };
+const CHORD = { key: "\\", metaKey: true, ctrlKey: false, altKey: false, shiftKey: false };
 
 function readMenuSource(): string {
 	try {
@@ -18,13 +18,13 @@ function readMenuSource(): string {
 }
 
 describe("the split editor chord", () => {
-	test("Cmd+` toggles the split and nothing else does", () => {
+	test("Cmd+\\ toggles the split and nothing else does", () => {
 		expect(isSplitChord(CHORD)).toBe(true);
 		expect(isSplitChord({ ...CHORD, metaKey: false })).toBe(false);
 		expect(isSplitChord({ ...CHORD, ctrlKey: true })).toBe(false);
 		expect(isSplitChord({ ...CHORD, altKey: true })).toBe(false);
 		expect(isSplitChord({ ...CHORD, shiftKey: true })).toBe(false);
-		expect(isSplitChord({ ...CHORD, key: "\\" })).toBe(false);
+		expect(isSplitChord({ ...CHORD, key: "`" })).toBe(false);
 	});
 
 	test("the shortcut sheet documents exactly the chord the binding answers to", () => {
@@ -32,7 +32,7 @@ describe("the split editor chord", () => {
 			(candidate) => candidate.action === "Toggle the split editor",
 		);
 		expect(entry).toBeDefined();
-		expect(entry?.keys).toEqual(["Cmd", "`"]);
+		expect(entry?.keys).toEqual(["Cmd", "\\"]);
 		expect(entry?.menu).toBeUndefined();
 	});
 

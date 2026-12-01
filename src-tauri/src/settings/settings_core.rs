@@ -59,6 +59,11 @@ pub struct Settings {
     /// User-wide preferences: editor, terminal, build profile and panel sizes.
     #[serde(default)]
     pub preferences: Preferences,
+    /// Rebound chords, keyed by the command's sheet name. Absent in an older file, which means
+    /// every command answers to its documented chord; a value that does not parse drops only that
+    /// one binding, so a hand-edited typo cannot cost the whole map.
+    #[serde(default, deserialize_with = "deserialize_keybindings")]
+    pub keybindings: serde_json::Map<String, serde_json::Value>,
     /// Fields written by another build, kept verbatim so a save from this build never drops them.
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
@@ -82,6 +87,7 @@ impl Default for Settings {
             new_project_parent: None,
             windows: Vec::new(),
             preferences: Preferences::default(),
+            keybindings: serde_json::Map::new(),
             extra: serde_json::Map::new(),
         }
     }

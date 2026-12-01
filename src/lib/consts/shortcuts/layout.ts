@@ -33,7 +33,7 @@ export const LAYOUT_GROUPS: ShortcutGroup[] = [
 			{ keys: ["Ctrl", "Tab"], action: "Next tab" },
 			{ keys: ["Ctrl", "Shift", "Tab"], action: "Previous tab" },
 			{ keys: ["Cmd", "J"], action: "Toggle bottom dock", menu: true },
-			{ keys: ["Cmd", "`"], action: "Toggle the split editor" },
+			{ keys: ["Cmd", "\\"], action: "Toggle the split editor" },
 			{ keys: ["Cmd", "6"], action: "Show TODO list" },
 			{ keys: ["Cmd", "Shift", "D"], action: "Show debugger" },
 			{ keys: ["Cmd", "5"], action: "Show debugger" },
