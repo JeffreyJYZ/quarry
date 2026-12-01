@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { WindowSession } from "@/lib/project/api";
 import { DEFAULT_PREFERENCES } from "@/lib/consts/settings";
+import { defaultKeybindings } from "@/lib/keybindings/model";
 import { settingsFromSnapshot, type SessionSnapshot } from "@/ui/app/sessionSettings";
 import { windowSessionFrom } from "@/ui/app/windowSession";
 
@@ -28,6 +29,7 @@ function snapshot(): SessionSnapshot {
 		runConfigurations: [{ name: "app", program: "/p/app", args: "", cwd: "/p", env: [] }],
 		runForms: [{ root: "/p", program: "/p/custom", args: "", cwd: "/p", env: [] }],
 		preferences: DEFAULT_PREFERENCES,
+		keybindings: defaultKeybindings(),
 		recentFiles: ["/p/a.cpp"],
 		newProjectParent: "/Users/jyz/dev",
 	};
@@ -45,6 +47,13 @@ describe("settingsFromSnapshot", () => {
 		expect(settings.preferences).toEqual(DEFAULT_PREFERENCES);
 		expect(settings.recentFiles).toEqual(["/p/a.cpp"]);
 		expect(settings.newProjectParent).toBe("/Users/jyz/dev");
+	});
+
+	test("writes only the rebindings, so restoring defaults clears the block", () => {
+		expect(settingsFromSnapshot(snapshot()).keybindings).toEqual({});
+		const rebound = snapshot();
+		rebound.keybindings = { ...defaultKeybindings(), "Go to line": "Cmd+Alt+L" };
+		expect(settingsFromSnapshot(rebound).keybindings).toEqual({ "Go to line": "Cmd+Alt+L" });
 	});
 
 	// The split that removes the bug: a window's own project, tabs and panels are one window's, so

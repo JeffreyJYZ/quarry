@@ -9,6 +9,7 @@ import type { Settings } from "@/lib/project/api";
 import type { ProjectInfo, RunConfiguration, RunFormEntry } from "@/lib/project/api";
 import type { FileBuffer } from "@/lib/project/buffer";
 import { describeError } from "@/lib/project/errors";
+import type { KeybindingMap } from "@/lib/keybindings/model";
 import type { SessionSnapshot } from "@/ui/app/sessionSettings";
 import type { DockTab } from "@/ui/tests/TestsDock";
 import { isDockTab } from "@/ui/tests/parts";
@@ -25,6 +26,8 @@ const SESSION_WRITE_DEBOUNCE_MS = 400;
 
 export type SessionSetters = {
 	onPreferences: (value: Settings["preferences"]) => void;
+	/** Rebindings restored from the file, or the documented chords when it held none. */
+	onKeybindings: (value: KeybindingMap) => void;
 	onRailCollapsed: (value: boolean) => void;
 	onGitOpen: (value: boolean) => void;
 	onTerminalOpen: (value: boolean) => void;

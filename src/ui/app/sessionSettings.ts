@@ -1,4 +1,6 @@
 import type { FileBuffer } from "@/lib/project/buffer";
+import type { KeybindingMap } from "@/lib/keybindings/model";
+import { overridesOnly } from "@/lib/keybindings/bindings";
 import type { ProjectInfo, RunConfiguration, RunFormEntry, Settings } from "@/lib/project/api";
 import type { DockTab } from "@/ui/tests/TestsDock";
 
@@ -16,6 +18,8 @@ export type SessionSnapshot = {
 	runConfigurations: RunConfiguration[];
 	runForms: RunFormEntry[];
 	preferences: Settings["preferences"];
+	/** The user's rebindings; only the chords that differ from the documented ones are stored. */
+	keybindings: KeybindingMap;
 	recentFiles: string[];
 	newProjectParent: string;
 };
@@ -34,5 +38,6 @@ export function settingsFromSnapshot(snapshot: SessionSnapshot): Partial<Setting
 		runConfigurations: snapshot.runConfigurations,
 		runForms: snapshot.runForms,
 		preferences: snapshot.preferences,
+		keybindings: overridesOnly(snapshot.keybindings),
 	};
 }

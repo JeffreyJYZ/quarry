@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { matchesAction } from "@/lib/keybindings/store";
 import { inEditableTarget, inTerminal } from "@/ui/app/focusGuard";
 import { resolveDebugKey } from "@/ui/editor/keymapDebug";
 
@@ -164,7 +165,7 @@ export function useClionKeymap(context: ClionKeymapContext): void {
 				context.setTerminalOpen((current) => !current);
 				return;
 			}
-			if (mod && !event.altKey && event.key === ";") {
+			if (matchesAction(event, "Open settings (same page)")) {
 				event.preventDefault();
 				context.setSettingsTab(root === null ? "user" : "project");
 				context.setSettingsOpen(true);

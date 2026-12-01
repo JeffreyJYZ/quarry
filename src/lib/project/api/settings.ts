@@ -20,6 +20,11 @@ export type Settings = {
 	runForms?: RunFormEntry[];
 	/** User-wide preferences; absent in a file written before the settings page existed. */
 	preferences?: Preferences;
+	/**
+	 * Rebound chords, keyed by the command's sheet name. Absent in a file written before this
+	 * existed, which means every command answers to its documented chord.
+	 */
+	keybindings?: Record<string, string>;
 };
 
 export type SettingsRead = {

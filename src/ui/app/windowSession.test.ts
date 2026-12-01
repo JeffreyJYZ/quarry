@@ -3,6 +3,7 @@ import type { WindowSession } from "@/lib/project/api";
 import { emptyRestore, windowSessionFrom } from "@/ui/app/windowSession";
 import type { SessionSnapshot } from "@/ui/app/sessionSettings";
 import { DEFAULT_PREFERENCES } from "@/lib/consts/settings";
+import { defaultKeybindings } from "@/lib/keybindings/model";
 
 function snapshot(root: string, file: string): SessionSnapshot {
 	return {
@@ -25,6 +26,7 @@ function snapshot(root: string, file: string): SessionSnapshot {
 		runConfigurations: [],
 		runForms: [],
 		preferences: DEFAULT_PREFERENCES,
+		keybindings: defaultKeybindings(),
 		recentFiles: [],
 		newProjectParent: "",
 	};

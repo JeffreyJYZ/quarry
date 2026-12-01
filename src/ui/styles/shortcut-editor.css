@@ -1,0 +1,76 @@
+/* The shortcut sheet's editing affordances: capture, reset, restore, refusals.
+   The sheet's own layout — the two-column grid, the chord pills, the menu badge — lives in
+   shortcut-sheet.css and is not restated here; nothing below adds a column or a width. */
+
+/* The chord is the edit target on an editable row, so the pill row becomes a button that keeps the
+   sheet's own type, spacing and pill styling rather than the UA's. */
+.shortcut-rebind {
+	display: inline-flex;
+	padding: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+	text-align: left;
+}
+
+.shortcut-rebind:hover .shortcut-key {
+	border-color: var(--text);
+}
+
+/* The row being captured, so the caret's target is visible while it listens. */
+.shortcut-row-capturing .shortcut-key {
+	border-color: var(--text);
+}
+
+.shortcut-capturing {
+	font-family: var(--mono);
+	font-size: 11px;
+	color: var(--muted);
+}
+
+.shortcut-unbound {
+	font-family: var(--mono);
+	font-size: 10px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+
+/* Reset and Restore sit in the description column, at the row's own 12px so neither invents a size. */
+.shortcut-reset,
+.shortcut-restore {
+	margin-left: 8px;
+	padding: 0 4px;
+	border: 1px solid var(--line);
+	border-radius: 3px;
+	background: none;
+	font-family: var(--mono);
+	font-size: 10px;
+	line-height: 15px;
+	color: var(--muted);
+	cursor: pointer;
+	vertical-align: 1px;
+}
+
+.shortcut-restore {
+	margin-left: auto;
+	margin-right: 0;
+}
+
+.shortcut-reset:hover,
+.shortcut-restore:hover {
+	color: var(--text);
+	border-color: var(--text);
+}
+
+/* Why a row cannot be edited: the same slot as Reset, so the column does not shift. */
+.shortcut-fixed {
+	font-size: 11px;
+	color: var(--muted);
+}
+
+.shortcut-refusal {
+	color: var(--danger);
+}

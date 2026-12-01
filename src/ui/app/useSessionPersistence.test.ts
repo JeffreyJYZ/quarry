@@ -57,6 +57,7 @@ import { useSessionPersistence } from "@/ui/app/useSessionPersistence";
 function settersOf(buffers: FileBuffer[], notices: string[]) {
 	return {
 		onPreferences: () => {},
+		onKeybindings: () => {},
 		onRailCollapsed: () => {},
 		onGitOpen: () => {},
 		onTerminalOpen: () => {},

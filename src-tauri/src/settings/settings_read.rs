@@ -19,7 +19,7 @@ pub struct SettingsRead {
 }
 
 /// Every key `Settings` owns; a per-field repair may drop one of these and nothing else.
-const SETTINGS_KEYS: [&str; 15] = [
+const SETTINGS_KEYS: [&str; 16] = [
     "lastRoot",
     "openFiles",
     "activeFile",
@@ -35,6 +35,7 @@ const SETTINGS_KEYS: [&str; 15] = [
     "newProjectParent",
     "preferences",
     "windows",
+    "keybindings",
 ];
 
 /// Every key `ProjectSettings` owns.

@@ -1,12 +1,16 @@
 import { useEffect } from "react";
+import { matchesAction } from "@/lib/keybindings/store";
 import { inTerminal } from "@/ui/app/focusGuard";
 
 /**
- * Cmd+W closes the active tab, Ctrl+Tab and Ctrl+Shift+Tab walk the strip.
+ * Close the active tab, walk the strip, reopen the last closed tab.
  *
- * Cmd+W is swallowed even when the editor has focus: in a webview it otherwise reaches the window
+ * Close is swallowed even when the editor has focus: in a webview it otherwise reaches the window
  * and closes it, which loses every unsaved buffer at once. A terminal is the exception: every key
  * typed into it belongs to the shell, so none of these chords may touch the editor's tabs.
+ *
+ * The chords are read from the binding store at keystroke time, so a row rebound in the sheet moves
+ * the handler with it and the old chord stops matching.
  */
 export function useTabKeybindings({
 	closeActiveTab,
@@ -20,22 +24,25 @@ export function useTabKeybindings({
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (inTerminal()) return;
-			if (event.metaKey && !event.ctrlKey && !event.altKey && event.shiftKey) {
-				if (event.key.toLowerCase() !== "t") return;
+			if (matchesAction(event, "Reopen the last closed tab")) {
 				event.preventDefault();
 				reopenClosedTab();
 				return;
 			}
-			if (event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
-				if (event.key.toLowerCase() !== "w") return;
+			if (matchesAction(event, "Close the active tab")) {
 				event.preventDefault();
 				closeActiveTab();
 				return;
 			}
-			if (!event.ctrlKey || event.metaKey || event.altKey) return;
-			if (event.key !== "Tab") return;
-			event.preventDefault();
-			cycleTab(event.shiftKey ? -1 : 1);
+			if (matchesAction(event, "Next tab")) {
+				event.preventDefault();
+				cycleTab(1);
+				return;
+			}
+			if (matchesAction(event, "Previous tab")) {
+				event.preventDefault();
+				cycleTab(-1);
+			}
 		};
 		window.addEventListener("keydown", handleKeyDown, true);
 		return () => window.removeEventListener("keydown", handleKeyDown, true);

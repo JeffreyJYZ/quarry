@@ -159,6 +159,8 @@ export default function EditorColumn({ model }: { model: ShellModel }) {
 				recentCommands={overlays.recentCommands}
 				onRecentCommands={overlays.setRecentCommands}
 				groups={SHORTCUT_GROUPS}
+				bindings={settings.keybindings}
+				onBindingsChange={settings.setKeybindings}
 				onOpenMatch={workspace.handleOpenMatch}
 				onOpenQuick={workspace.handleOpenQuick}
 				// The backend rewrote these files on disk; take the new text now rather than waiting

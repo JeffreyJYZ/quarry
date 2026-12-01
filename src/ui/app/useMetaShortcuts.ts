@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { matchesAction } from "@/lib/keybindings/store";
 
 /**
  * The two Cmd+Shift accelerators the shell owns.
@@ -13,7 +14,10 @@ export function useMetaShortcuts(options: {
 }): void {
 	const { restartLsp, setCommandPaletteOpen } = options;
 
-	/** Cmd+Shift+R stops every language server for the root and starts it again. */
+	/**
+	 * Cmd+Shift+R restarts the language servers. It has no sheet row, so it keeps its fixed chord:
+	 * a command the sheet cannot offer is not one the user can rebind.
+	 */
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (!event.metaKey || event.ctrlKey || event.altKey || !event.shiftKey) return;
@@ -25,11 +29,10 @@ export function useMetaShortcuts(options: {
 		return () => window.removeEventListener("keydown", handleKeyDown, true);
 	}, [restartLsp]);
 
-	/** Cmd+Shift+P opens the command palette. */
+	/** The palette chord opens the command palette. */
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
-			if (!event.metaKey || event.ctrlKey || event.altKey || !event.shiftKey) return;
-			if (event.key.toLowerCase() !== "p") return;
+			if (!matchesAction(event, "Open command palette")) return;
 			event.preventDefault();
 			setCommandPaletteOpen(true);
 		};

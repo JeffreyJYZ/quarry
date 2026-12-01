@@ -1,20 +1,17 @@
 import { useEffect } from "react";
+import { matchesAction } from "@/lib/keybindings/store";
 
-/** The chord a `KeyboardEvent` has to carry to toggle the split: Cmd+\ on this layout. */
+/** The chord a `KeyboardEvent` has to carry to toggle the split. */
 type Chord = Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey">;
 
 /**
  * `Mod+\` — the editor convention, and no native menu accelerator claims it.
  *
- * `Mod+Shift+\` is "jump to the matching bracket", so the plain chord is free. It is fixed here
- * rather than read from the sheet so the binding and the documented row cannot drift.
- *
- * `Mod+`` is deliberately not bound: macOS owns it for cycling this app's windows, and an in-app
- * handler that calls `preventDefault` on it hides the gesture from AppKit.
+ * `Mod+Shift+\` is "jump to the matching bracket", so the plain chord is free. The chord itself is
+ * the user's, read from the binding store, so rebinding the row in the sheet moves this handler too.
  */
 export function isSplitChord(event: Chord): boolean {
-	if (!event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return false;
-	return event.key === "\\";
+	return matchesAction(event, "Split editor right");
 }
 
 /**
