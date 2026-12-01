@@ -39,7 +39,12 @@ export default function StructurePalette(props: StructurePaletteProps) {
 	const { activePath, session, cursor, onNavigate, onClose } = props;
 	const load = props.load ?? loadStructureSymbols;
 	const source = structureSource(activePath, session);
-	const { symbols, loading, error } = useStructureSymbols(source, session, activePath, load);
+	const { symbols, loading, error, unanswered } = useStructureSymbols(
+		source,
+		session,
+		activePath,
+		load,
+	);
 	const [query, setQuery] = useState("");
 	/**
 	 * The row the user chose, tagged with the file it was chosen in.
@@ -62,6 +67,7 @@ export default function StructurePalette(props: StructurePaletteProps) {
 		source,
 		loading,
 		error,
+		unanswered,
 		symbolCount: symbols.length,
 		rowCount: rows.length,
 	});
