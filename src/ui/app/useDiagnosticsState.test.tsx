@@ -22,7 +22,12 @@ function finding(path: string, message: string, source = "clangd"): Diagnostic {
 
 function setup() {
 	return renderHook(() =>
-		useDiagnosticsState({ root: "/p", running: new Set(), onError: () => {} }),
+		useDiagnosticsState({
+			root: "/p",
+			activePath: "/p/src/a.cpp",
+			running: new Set(),
+			onError: () => {},
+		}),
 	);
 }
 

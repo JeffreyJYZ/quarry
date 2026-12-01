@@ -17,7 +17,8 @@ import { problemFiles } from "@/lib/problems/model";
  *
  * The language server publishes per file and the build reports per run; a build's findings stay
  * until the next build or until the text they describe is edited, and a restart of the server
- * starts its own map from nothing.
+ * starts its own map from nothing. Every published file is kept in the map, not just the active
+ * one, so the Problems list can show all of them at once.
  *
  * Lifetime events arrive from three places — a closed tab, a server that stopped, a file that moved
  * — and each is applied here through one pure decision, so nothing a diagnostic describes can
@@ -25,6 +26,8 @@ import { problemFiles } from "@/lib/problems/model";
  */
 export function useDiagnosticsState(options: {
 	root: string | null;
+	/** The file the server still holds open; other publishes of `[]` come from a close. */
+	activePath: string | null;
 	/** Server kinds answering right now; a kind that leaves took its findings with it. */
 	running: ReadonlySet<ServerKind>;
 	/** The same end-of-session event, for the status chip rather than for findings. */
@@ -36,9 +39,18 @@ export function useDiagnosticsState(options: {
 	const [server, setServer] = useState<DiagnosticMap>(() => new Map());
 	const [build, setBuild] = useState<DiagnosticMap>(() => new Map());
 
-	const publish = useCallback((path: string, diagnostics: Diagnostic[]) => {
-		setServer((current) => withServerDiagnostics(current, path, diagnostics));
-	}, []);
+	const activePath = options.activePath;
+	const publish = useCallback(
+		(path: string, diagnostics: Diagnostic[]) => {
+			// Document sync keeps one file open — the active one. Switching tabs sends didClose for
+			// the file left behind, and clangd answers that close with an empty publish. It is not a
+			// new answer about that file's text, so its last findings stay until the tab closes or
+			// the file becomes active again and the server speaks for it.
+			if (diagnostics.length === 0 && path !== activePath) return;
+			setServer((current) => withServerDiagnostics(current, path, diagnostics));
+		},
+		[activePath],
+	);
 
 	const applyEvent = useCallback((event: DiagnosticsLifecycleEvent) => {
 		setServer((current) => applyDiagnosticsEvent(current, event, "server"));

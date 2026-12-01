@@ -43,6 +43,7 @@ export function useShellDiagnostics(options: ShellDiagnosticsOptions): {
 	});
 	const diagnostics = useDiagnosticsState({
 		root: options.root,
+		activePath: options.activePath,
 		running: lsp.running,
 		onServerEnd: lsp.markEnded,
 		onServerStopped: lsp.reportStopped,
