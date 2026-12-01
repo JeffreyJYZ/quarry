@@ -18,6 +18,13 @@
 	flex-direction: column;
 	border: 1px solid var(--line);
 	background: var(--panel);
+	/* The app's own type and alignment. Left unset the sheet inherited the backdrop's, which was a
+	   button with the UA's centred Arial. */
+	font-family: inherit;
+	font-size: 13px;
+	line-height: 1.5;
+	text-align: left;
+	color: var(--text);
 	outline: none;
 }
 
@@ -38,16 +45,16 @@
 }
 
 .shortcut-copy {
-	margin: 0 0 8px;
+	margin: 0 0 10px;
 	font-size: 11px;
-	line-height: 1.5;
+	line-height: 1.45;
 	color: var(--muted);
 }
 
 .shortcut-group + .shortcut-group {
-	margin-top: 10px;
+	margin-top: 16px;
 	border-top: 1px solid var(--line);
-	padding-top: 8px;
+	padding-top: 12px;
 }
 
 .shortcut-group-title {
@@ -68,7 +75,9 @@
 
 .shortcut-row {
 	display: grid;
-	grid-template-columns: auto 1fr;
+	/* A fixed chord column: sized by content it changed per row, so every description started on a
+	   different x. The widest chord is Cmd+Shift+Tab at ~136px. */
+	grid-template-columns: 140px minmax(0, 1fr);
 	column-gap: 12px;
 	align-items: baseline;
 	padding: 4px 0;
@@ -101,9 +110,11 @@
 	border: 1px solid var(--line);
 	border-radius: 3px;
 	font-family: var(--mono);
-	font-size: 9px;
+	font-size: 10px;
+	line-height: 15px;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
+	vertical-align: 1px;
 	color: var(--muted);
 }
 
