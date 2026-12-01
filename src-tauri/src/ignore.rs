@@ -1,5 +1,4 @@
-//! One ignore list for the whole crate: directories never descended into, files never shown,
-//! and the glob excludes handed to ripgrep.
+//! One ignore list for the whole crate: directories never descended into, files never shown.
 //!
 //! Two kinds of entry live here. The first is a name no tree wants walked (`target`, `node_modules`,
 //! `.git`). The second is output the two supported toolchains write into the project itself —
@@ -35,15 +34,6 @@ pub fn is_file(name: &str) -> bool {
     FILES.contains(&name)
 }
 
-/// The `!name` style globs passed to ripgrep via `-g`, derived from the same lists so the two
-/// surfaces cannot drift: a directory quick open skips must also be one search does not read.
-pub fn ripgrep_excludes() -> Vec<String> {
-    let mut excludes: Vec<String> = DIRS.iter().map(|name| format!("!{name}")).collect();
-    excludes.extend(DIR_PREFIXES.iter().map(|prefix| format!("!{prefix}*")));
-    excludes.extend(FILES.iter().map(|name| format!("!{name}")));
-    excludes
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -75,14 +65,13 @@ mod tests {
     }
 
     #[test]
-    fn ripgrep_excludes_match_the_shared_lists() {
-        let excludes = ripgrep_excludes();
+    fn typescript_ignores_match_the_shared_lists() {
         for name in DIRS {
-            assert!(excludes.contains(&format!("!{name}")), "missing !{name}");
+            assert!(is_dir(name), "missing {name}");
         }
-        assert!(excludes.contains(&"!cmake-build-*".to_string()));
+        assert!(is_dir("cmake-build-debug"));
         for name in FILES {
-            assert!(excludes.contains(&format!("!{name}")), "missing !{name}");
+            assert!(is_file(name), "missing {name}");
         }
     }
 }

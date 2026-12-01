@@ -2,14 +2,8 @@
 
 pub(crate) use crate::ignore;
 pub(crate) use crate::types::{SearchMatch, SearchReport};
-pub use regex::RegexBuilder;
-pub use serde_json::Value;
-pub use std::env;
 pub use std::fs;
-pub use std::io::{BufRead, BufReader, Read};
 pub use std::path::{Path, PathBuf};
-pub use std::process::{Child, Command, ExitStatus, Stdio};
-pub use std::thread::{self, JoinHandle};
 pub use std::time::Instant;
 
 use super::*;
@@ -19,158 +13,180 @@ use super::*;
 pub mod tests_group_1 {
     use super::*;
 
-    pub const ROOT: &str = "/projects/demo";
-
     pub fn root() -> &'static Path {
-        Path::new(ROOT)
+        Path::new("/projects/demo")
     }
 
-    /// One line with a trailing newline, a submatch at byte 16 and line number 12.
-    pub const MATCH: &str = r#"{"type":"match","data":{"path":{"text":"/projects/demo/src/main.rs"},"lines":{"text":"    let found = search_project(root);\n"},"line_number":12,"absolute_offset":0,"submatches":[{"match":{"text":"search_project"},"start":16,"end":30}]}}"#;
+    fn project(tag: &str, files: &[(&str, &str)]) -> crate::test_support::TempDir {
+        let dir = crate::test_support::TempDir::new(tag);
+        for (name, body) in files {
+            let path = dir.path().join(name);
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent).expect("parent");
+            }
+            fs::write(path, body).expect("write");
+        }
+        dir
+    }
 
-    #[test]
-    pub fn match_record_uses_the_first_submatch_for_the_column() {
-        let found = parse_match_line(MATCH, root()).expect("a match record");
-
-        assert_eq!(found.path, "/projects/demo/src/main.rs");
-        assert_eq!(found.line, 12);
-        assert_eq!(found.column, 17);
-        assert_eq!(found.text, "    let found = search_project(root);");
+    fn find(dir: &crate::test_support::TempDir, query: &str) -> SearchReport {
+        crate::test_support::search_guarded(dir.path().to_str().unwrap(), query, 100, false, false)
+            .expect("search")
     }
 
     #[test]
-    pub fn non_match_records_are_skipped() {
-        let summary = r#"{"type":"summary","data":{"elapsed_total":{"secs":0,"nanos":1234,"human":"0.000001s"},"stats":{"bytes_printed":0,"matched_lines":0,"matches":0}}}"#;
-        let begin = r#"{"type":"begin","data":{"path":{"text":"/projects/demo/src/main.rs"}}}"#;
-        let end = r#"{"type":"end","data":{"path":{"text":"/projects/demo/src/main.rs"},"binary_offset":null,"stats":{}}}"#;
+    pub fn a_match_reports_its_path_line_column_and_text() {
+        let dir = project(
+            "match-shape",
+            &[("src/main.rs", "let a = 1;\nlet found = needle;\n")],
+        );
 
-        assert!(parse_match_line(summary, root()).is_none());
-        assert!(parse_match_line(begin, root()).is_none());
-        assert!(parse_match_line(end, root()).is_none());
+        let report = find(&dir, "needle");
 
-        let (matches, truncated) =
-            collect_matches([begin, MATCH, summary, end].into_iter(), root(), 10);
-        assert_eq!(matches.len(), 1);
-        assert!(!truncated);
+        assert_eq!(report.matches.len(), 1);
+        assert!(!report.truncated);
+        let found = &report.matches[0];
+        assert_eq!(found.path, dir.path().join("src/main.rs").to_string_lossy());
+        assert_eq!(found.line, 2);
+        assert_eq!(found.column, 13);
+        assert_eq!(found.text, "let found = needle;");
     }
 
     #[test]
     pub fn line_text_loses_its_trailing_newline() {
-        let lf = parse_match_line(MATCH, root()).expect("a match record");
-        assert!(!lf.text.ends_with('\n'));
+        assert_eq!(strip_terminator(b"alpha\n"), b"alpha");
+        assert_eq!(strip_terminator(b"alpha\r\n"), b"alpha");
+        let dir = project("match-crlf", &[("windows.txt", "alpha\r\nneedle\r\n")]);
 
-        let crlf = MATCH.replace("\\n", "\\r\\n");
-        let found = parse_match_line(&crlf, root()).expect("a match record");
-        assert_eq!(found.text, "    let found = search_project(root);");
+        let report = find(&dir, "needle");
+
+        assert_eq!(report.matches.len(), 1);
+        assert_eq!(report.matches[0].text, "needle");
     }
 
     #[test]
-    pub fn cap_stops_collection_and_reports_truncation() {
-        let second = MATCH.replace("line_number\":12", "line_number\":13");
-        let third = MATCH.replace("line_number\":12", "line_number\":14");
-        let lines = [MATCH, second.as_str(), third.as_str()];
+    pub fn cap_stops_the_search_and_reports_truncation() {
+        let body = "needle\n".repeat(20);
+        let dir = project("match-cap", &[("many.txt", &body)]);
 
-        let (matches, truncated) = collect_matches(lines.into_iter(), root(), 2);
-        assert_eq!(matches.len(), 2);
-        assert!(truncated);
+        let report = crate::test_support::search_guarded(
+            dir.path().to_str().unwrap(),
+            "needle",
+            5,
+            false,
+            false,
+        )
+        .expect("ok");
 
-        let (all, uncapped) = collect_matches(lines.into_iter(), root(), 10);
-        assert_eq!(all.len(), 3);
-        assert!(!uncapped);
-
-        let exactly = collect_matches(lines[..2].iter().copied(), root(), 2);
-        assert_eq!(exactly.0.len(), 2);
-        assert!(exactly.1);
+        assert_eq!(report.matches.len(), 5);
+        assert!(report.truncated);
     }
 
     #[test]
-    pub fn malformed_lines_are_skipped_without_panicking() {
-        let truncated_json = r#"{"type":"match","data":{"path":"#;
-        let not_json = "src/main.rs:12:search_project";
+    pub fn a_zero_cap_searches_nothing() {
+        let dir = project("match-zero", &[("a.txt", "needle\n")]);
 
-        assert!(parse_match_line(truncated_json, root()).is_none());
-        assert!(parse_match_line(not_json, root()).is_none());
-        assert!(parse_match_line("", root()).is_none());
+        let report = crate::test_support::search_guarded(
+            dir.path().to_str().unwrap(),
+            "needle",
+            0,
+            false,
+            false,
+        )
+        .expect("ok");
 
-        let (matches, _) =
-            collect_matches([truncated_json, MATCH, not_json].into_iter(), root(), 10);
-        assert_eq!(matches.len(), 1);
+        assert!(report.matches.is_empty());
+        assert!(!report.truncated);
     }
 
     #[test]
-    pub fn relative_paths_are_joined_to_the_root() {
-        let relative = MATCH.replace("/projects/demo/src/main.rs", "src/main.rs");
-        let found = parse_match_line(&relative, root()).expect("a match record");
+    pub fn most_lines_in_a_file_are_not_a_failure() {
+        let dir = project("match-exactly", &[("a.txt", "needle\nneedle\n")]);
 
-        assert_eq!(found.path, "/projects/demo/src/main.rs");
+        let report = crate::test_support::search_guarded(
+            dir.path().to_str().unwrap(),
+            "needle",
+            2,
+            false,
+            false,
+        )
+        .expect("ok");
+
+        assert_eq!(report.matches.len(), 2);
+        assert!(report.truncated, "the cap was reached, so it is truncated");
     }
 
     #[test]
     pub fn matches_sort_by_path_then_line() {
-        let later = MATCH.replace("line_number\":12", "line_number\":20");
-        let other = MATCH.replace("/projects/demo/src/main.rs", "/projects/demo/src/lib.rs");
-        let mut matches = vec![
-            parse_match_line(&later, root()).expect("a match record"),
-            parse_match_line(&other, root()).expect("a match record"),
-            parse_match_line(MATCH, root()).expect("a match record"),
-        ];
-
-        sort_matches(&mut matches);
-
-        let order: Vec<(&str, u32)> = matches
-            .iter()
-            .map(|found| (found.path.as_str(), found.line))
-            .collect();
-        assert_eq!(
-            order,
-            vec![
-                ("/projects/demo/src/lib.rs", 12),
-                ("/projects/demo/src/main.rs", 12),
-                ("/projects/demo/src/main.rs", 20),
-            ]
+        let dir = project(
+            "match-sort",
+            &[
+                ("src/main.rs", "needle\nx\nneedle\n"),
+                ("src/lib.rs", "needle\n"),
+            ],
         );
+
+        let report = find(&dir, "needle");
+
+        let order: Vec<(String, u32)> = report
+            .matches
+            .iter()
+            .map(|found| (found.path.clone(), found.line))
+            .collect();
+        let lib = dir.path().join("src/lib.rs").to_string_lossy().into_owned();
+        let main = dir
+            .path()
+            .join("src/main.rs")
+            .to_string_lossy()
+            .into_owned();
+        assert_eq!(order, vec![(lib, 1), (main.clone(), 1), (main, 3)]);
+    }
+
+    #[test]
+    pub fn empty_queries_are_rejected_by_name() {
+        assert!(require_query("").is_err());
+        assert!(require_query(" \n\t ").is_err());
+        assert_eq!(require_query("needle").as_deref(), Ok("needle"));
     }
 
     #[test]
     pub fn replace_writes_files_and_counts() {
-        let dir = std::env::temp_dir().join("quarry_replace_test");
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        fs::write(dir.join("a.txt"), "foo bar\nfoo baz\n").unwrap();
-        let report = replace(dir.to_str().unwrap(), "foo", "qux", false, true).unwrap();
+        let dir = project("replace-basic", &[("a.txt", "foo bar\nfoo baz\n")]);
+
+        let report = replace(dir.path().to_str().unwrap(), "foo", "qux", false, true).unwrap();
+
         assert_eq!(report.files_changed, 1);
         assert_eq!(report.replacements, 2);
         assert!(
-            fs::read_to_string(dir.join("a.txt"))
+            fs::read_to_string(dir.path().join("a.txt"))
                 .unwrap()
                 .contains("qux bar")
         );
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     pub fn replace_skips_the_directories_search_skips() {
         // The bug this pins: replace walked its own list of four names, so a replace-all edited
         // `.cache` and `cmake-build-*` files that search never showed.
-        let dir = std::env::temp_dir().join("quarry_replace_ignored");
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(dir.join(".cache")).unwrap();
-        fs::create_dir_all(dir.join("cmake-build-debug")).unwrap();
-        fs::write(dir.join("kept.txt"), "foo\n").unwrap();
-        fs::write(dir.join(".cache/generated.txt"), "foo\n").unwrap();
-        fs::write(dir.join("cmake-build-debug/object.txt"), "foo\n").unwrap();
+        let dir = project(
+            "replace-ignored",
+            &[
+                ("kept.txt", "foo\n"),
+                (".cache/generated.txt", "foo\n"),
+                ("cmake-build-debug/object.txt", "foo\n"),
+            ],
+        );
 
-        let report = replace(dir.to_str().unwrap(), "foo", "qux", false, true).unwrap();
+        let report = replace(dir.path().to_str().unwrap(), "foo", "qux", false, true).unwrap();
 
         assert_eq!(report.files_changed, 1);
         assert_eq!(
-            fs::read_to_string(dir.join(".cache/generated.txt")).unwrap(),
+            fs::read_to_string(dir.path().join(".cache/generated.txt")).unwrap(),
             "foo\n"
         );
         assert_eq!(
-            fs::read_to_string(dir.join("cmake-build-debug/object.txt")).unwrap(),
+            fs::read_to_string(dir.path().join("cmake-build-debug/object.txt")).unwrap(),
             "foo\n"
         );
-        let _ = fs::remove_dir_all(&dir);
     }
 }

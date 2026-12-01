@@ -2,14 +2,8 @@
 
 pub(crate) use crate::ignore;
 pub(crate) use crate::types::{SearchMatch, SearchReport};
-pub use regex::RegexBuilder;
-pub use serde_json::Value;
-pub use std::env;
 pub use std::fs;
-pub use std::io::{BufRead, BufReader, Read};
 pub use std::path::{Path, PathBuf};
-pub use std::process::{Child, Command, ExitStatus, Stdio};
-pub use std::thread::{self, JoinHandle};
 pub use std::time::Instant;
 
 use super::*;
@@ -19,102 +13,167 @@ use super::*;
 pub mod tests_group_2 {
     use super::*;
 
-    pub const ROOT: &str = "/projects/demo";
-
-    pub fn root() -> &'static Path {
-        Path::new(ROOT)
-    }
-
-    /// One line with a trailing newline, a submatch at byte 16 and line number 12.
-    pub const MATCH: &str = r#"{"type":"match","data":{"path":{"text":"/projects/demo/src/main.rs"},"lines":{"text":"    let found = search_project(root);\n"},"line_number":12,"absolute_offset":0,"submatches":[{"match":{"text":"search_project"},"start":16,"end":30}]}}"#;
-
-    #[test]
-    pub fn empty_queries_are_rejected_by_name() {
-        assert!(require_query("").is_err());
-        assert!(require_query(" \n\t ").is_err());
-        assert_eq!(require_query("needle").as_deref(), Ok("needle"));
-    }
-
-    #[test]
-    pub fn search_command_argv_default() {
-        let cmd = search_command("rg", root(), "needle", false, false);
-        let args: Vec<String> = cmd
-            .get_args()
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
-        let mut expected = vec![
-            "--json".to_string(),
-            "--line-number".to_string(),
-            "--smart-case".to_string(),
-            "--no-heading".to_string(),
-            "--color=never".to_string(),
-        ];
-        // The exact globs are pinned in `ignore`; here only their placement matters, so search and
-        // quick open read the same set without this test restating it.
-        for excluded in crate::ignore::ripgrep_excludes() {
-            expected.push("-g".to_string());
-            expected.push(excluded);
+    fn project(tag: &str, files: &[(&str, &str)]) -> crate::test_support::TempDir {
+        let dir = crate::test_support::TempDir::new(tag);
+        for (name, body) in files {
+            let path = dir.path().join(name);
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent).expect("parent");
+            }
+            fs::write(path, body).expect("write");
         }
-        expected.extend([
-            "-e".to_string(),
-            "needle".to_string(),
-            "/projects/demo".to_string(),
-        ]);
-        assert_eq!(args, expected);
+        dir
+    }
+
+    fn find(dir: &crate::test_support::TempDir, query: &str) -> SearchReport {
+        crate::test_support::search_guarded(dir.path().to_str().unwrap(), query, 100, false, false)
+            .expect("search")
     }
 
     #[test]
-    pub fn search_command_argv_case_sensitive() {
-        let cmd = search_command("rg", root(), "needle", true, false);
-        let args: Vec<String> = cmd
-            .get_args()
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
-        assert!(args.contains(&"--case-sensitive".to_string()));
-        assert!(!args.contains(&"--smart-case".to_string()));
+    fn a_sensitive_search_ignores_case_variants() {
+        let dir = project("flags-case", &[("a.txt", "Needle\nneedle\n")]);
+
+        let sensitive = crate::test_support::search_guarded(
+            dir.path().to_str().unwrap(),
+            "needle",
+            100,
+            true,
+            false,
+        )
+        .expect("ok");
+        assert_eq!(sensitive.matches.len(), 1, "only the lowercase line");
+        assert_eq!(sensitive.matches[0].text, "needle");
+    }
+
+    /// Smart case is what `rg` does by default: a lowercase pattern matches either case, a pattern
+    /// carrying a capital matches exactly.
+    #[test]
+    fn smart_case_follows_the_patterns_own_capitals() {
+        let dir = project("flags-smart", &[("a.txt", "Needle\nneedle\n")]);
+
+        assert_eq!(find(&dir, "needle").matches.len(), 2);
+        assert_eq!(find(&dir, "Needle").matches.len(), 1);
     }
 
     #[test]
-    pub fn search_command_argv_fixed_strings() {
-        let cmd = search_command("rg", root(), "needle", false, true);
-        let args: Vec<String> = cmd
-            .get_args()
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
-        assert!(args.contains(&"--fixed-strings".to_string()));
+    fn fixed_strings_do_not_interpret_the_pattern() {
+        let dir = project("flags-fixed", &[("a.txt", "a.b\naXb\n")]);
+
+        let literal = crate::test_support::search_guarded(
+            dir.path().to_str().unwrap(),
+            "a.b",
+            100,
+            false,
+            true,
+        )
+        .expect("ok");
+        assert_eq!(literal.matches.len(), 1);
+        assert_eq!(literal.matches[0].text, "a.b");
+
+        let regex = crate::test_support::search_guarded(
+            dir.path().to_str().unwrap(),
+            "a.b",
+            100,
+            false,
+            false,
+        )
+        .expect("ok");
+        assert_eq!(regex.matches.len(), 2, "the dot matches any character");
     }
 
     #[test]
-    pub fn search_command_argv_both() {
-        let cmd = search_command("rg", root(), "needle", true, true);
-        let args: Vec<String> = cmd
-            .get_args()
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
-        assert!(args.contains(&"--case-sensitive".to_string()));
-        assert!(args.contains(&"--fixed-strings".to_string()));
-        assert!(!args.contains(&"--smart-case".to_string()));
+    fn an_invalid_pattern_is_reported_not_swallowed() {
+        let dir = project("flags-invalid", &[("a.txt", "needle\n")]);
+
+        let error = crate::test_support::search_guarded(
+            dir.path().to_str().unwrap(),
+            "a(",
+            100,
+            false,
+            false,
+        )
+        .unwrap_err();
+
+        assert!(
+            error.contains("invalid search pattern"),
+            "error was: {error}"
+        );
     }
 
     #[test]
-    pub fn cancelled_search_stops_the_child() {
-        // a directory big enough to keep rg busy
-        let tmp = std::env::temp_dir().join("quarry_cancel_test");
-        let _ = fs::remove_dir_all(&tmp);
-        fs::create_dir_all(&tmp).unwrap();
-        for i in 0..2000 {
-            fs::write(tmp.join(format!("f{i}.txt")), "needle\n".repeat(1000)).unwrap();
-        }
-        let root = tmp.to_str().unwrap().to_string();
-        let handle = thread::spawn(move || {
-            let _ = search(&root, "needle", 100000, false, false);
-        });
-        // give rg time to start
-        thread::sleep(std::time::Duration::from_millis(200));
-        cancel_active_search();
-        let _ = handle.join();
-        // active pid cleared
-        assert_eq!(ACTIVE_RG.load(Ordering::SeqCst), 0);
-        let _ = fs::remove_dir_all(&tmp);
+    fn the_build_trees_a_project_writes_are_never_walked() {
+        let dir = project(
+            "flags-pruned",
+            &[
+                ("src/main.cpp", "needle\n"),
+                ("target/debug/out.txt", "needle\n"),
+                ("node_modules/dep/index.js", "needle\n"),
+                ("CMakeFiles/rule.make", "needle\n"),
+                ("cmake-build-release/obj.txt", "needle\n"),
+                ("CMakeCache.txt", "needle\n"),
+            ],
+        );
+
+        let report = find(&dir, "needle");
+
+        assert_eq!(report.matches.len(), 1, "only the source file counts");
+        assert!(report.matches[0].path.ends_with("src/main.cpp"));
+    }
+
+    #[test]
+    fn a_gitignored_path_is_skipped() {
+        let dir = project(
+            "flags-gitignore",
+            &[
+                ("kept.txt", "needle\n"),
+                ("generated/artifact.txt", "needle\n"),
+                (".gitignore", "generated/\n"),
+            ],
+        );
+
+        let report = find(&dir, "needle");
+
+        assert_eq!(report.matches.len(), 1);
+        assert!(report.matches[0].path.ends_with("kept.txt"));
+    }
+
+    #[test]
+    fn a_hidden_file_is_skipped() {
+        let dir = project(
+            "flags-hidden",
+            &[("kept.txt", "needle\n"), (".hidden", "needle\n")],
+        );
+
+        let report = find(&dir, "needle");
+
+        assert_eq!(report.matches.len(), 1);
+        assert!(report.matches[0].path.ends_with("kept.txt"));
+    }
+
+    #[test]
+    fn a_symlinked_directory_is_not_entered() {
+        use std::os::unix::fs::symlink;
+
+        let dir = crate::test_support::TempDir::new("flags-symlink");
+        let project = dir.path().join("project");
+        let outside = dir.path().join("outside");
+        fs::create_dir_all(&project).expect("project");
+        fs::create_dir_all(&outside).expect("outside");
+        fs::write(project.join("kept.txt"), "needle\n").expect("kept");
+        fs::write(outside.join("secret.txt"), "needle\n").expect("secret");
+        symlink(&outside, project.join("link")).expect("symlink");
+
+        let report = crate::test_support::search_guarded(
+            project.to_str().unwrap(),
+            "needle",
+            100,
+            false,
+            false,
+        )
+        .expect("ok");
+
+        assert_eq!(report.matches.len(), 1);
+        assert!(report.matches[0].path.ends_with("kept.txt"));
     }
 }
