@@ -6,6 +6,7 @@ import type { ServerState } from "@/lib/status/model";
 import { setLspContext } from "@/lib/lsp/context";
 import { useDocumentSync } from "@/lib/lsp/documentSync";
 import { NO_RESTART_IN_FLIGHT, restartSettled } from "@/lib/lsp/restart";
+import { serverStoppedNotice } from "@/lib/lsp/sessionEnded";
 
 export type LspWiringOptions = {
 	root: string | null;
@@ -38,6 +39,8 @@ export function useLspWiring(options: LspWiringOptions): {
 	statuses: LspStatusMap;
 	running: ReadonlySet<ServerKind>;
 	markEnded: (kind: ServerKind) => void;
+	/** A server stopped on its own: one message, so the window says why analysis went quiet. */
+	reportStopped: (server: string) => void;
 } {
 	const signals = useRootSignals(options.root);
 	const { statuses, markEnded } = useLspServers(
@@ -67,6 +70,17 @@ export function useLspWiring(options: LspWiringOptions): {
 			markEnded(kind);
 		},
 		[markEnded],
+	);
+
+	// A restart stops the old server on purpose and says so in its own progress line, so its
+	// departure must not be reported as a failure the user has to act on.
+	const report = options.report;
+	const reportStopped = useCallback(
+		(server: string) => {
+			if (restartInFlight.current) return;
+			report(serverStoppedNotice(server));
+		},
+		[report],
 	);
 
 	useEffect(() => {
@@ -102,5 +116,5 @@ export function useLspWiring(options: LspWiringOptions): {
 		statuses,
 	});
 
-	return { statuses, running, markEnded: endWhenNotRestarting };
+	return { statuses, running, markEnded: endWhenNotRestarting, reportStopped };
 }

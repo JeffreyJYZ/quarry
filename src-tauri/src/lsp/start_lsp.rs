@@ -33,6 +33,8 @@ pub async fn start_lsp(
     server_args: Option<Vec<String>>,
     // The build profile the window has in effect; absent leaves the Debug default.
     profile: Option<String>,
+    // The window that wants the session; absent means the single-window default.
+    owner: Option<String>,
 ) -> Result<StartReply, String> {
     let overrides = StartOverrides {
         path: server_path.unwrap_or_default(),
@@ -42,7 +44,8 @@ pub async fn start_lsp(
             None => BuildProfile::default(),
         },
     };
-    match start_lsp_session(app, state.inner(), &root, &overrides).await {
+    let owner = owner.unwrap_or_else(|| MAIN_OWNER.to_string());
+    match start_lsp_session(app, state.inner(), &root, &overrides, &owner).await {
         Ok(reply) => {
             lock(&state.in_flight).remove(&root);
             crate::logging::lsp_started(&root, &reply.status.server);
@@ -95,11 +98,15 @@ pub async fn start_lsp_session(
     state: &LspState,
     root: &str,
     overrides: &StartOverrides,
+    owner: &str,
 ) -> Result<StartReply, String> {
     let root = root.to_string();
     // Atomic check-and-reserve: a concurrent start for the same root waits instead of spawning a
     // second server (which would leak the first child/pipe).
     if let Some(existing) = claim_start(state, &root).await {
+        // A window joining a server another window already runs is a second holder of the same
+        // session, not a second server: that is the reference the close path counts.
+        state.owners.claim(&root, owner);
         let server = lock(&existing).server.clone();
         return Ok(StartReply::from(LspStatus {
             root,
@@ -170,6 +177,9 @@ pub async fn start_lsp_session(
         .map_err(|error| format!("cannot start the {server} reader thread: {error}"))?;
 
     lock(&state.sessions).insert(root.clone(), session);
+    // The window that spawned the server is its first holder; a spawn that nobody claimed would
+    // leave a server running with no window, which the close path could never release.
+    state.owners.claim(&root, owner);
 
     Ok(StartReply {
         status: LspStatus {

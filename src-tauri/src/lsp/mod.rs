@@ -50,6 +50,9 @@ pub use start_session::*;
 mod impl_lspstate;
 pub use impl_lspstate::*;
 
+mod owners;
+pub use owners::*;
+
 mod incremental_sync;
 pub use incremental_sync::*;
 
@@ -109,6 +112,9 @@ pub use tests_6::*;
 
 mod tests_7;
 pub use tests_7::*;
+
+mod tests_8;
+pub use tests_8::*;
 
 mod format_start_failure;
 pub use format_start_failure::*;

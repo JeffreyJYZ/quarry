@@ -45,6 +45,7 @@ export function useShellDiagnostics(options: ShellDiagnosticsOptions): {
 		root: options.root,
 		running: lsp.running,
 		onServerEnd: lsp.markEnded,
+		onServerStopped: lsp.reportStopped,
 		onError: options.onError,
 	});
 	// A restart reuses the same session identity, so nothing in the old map can be mistaken for the
