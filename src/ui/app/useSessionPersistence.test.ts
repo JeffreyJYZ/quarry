@@ -60,6 +60,7 @@ mock.module("@/lib/project/api", () => ({
 		buildRoot: root,
 		launchConfig: null,
 	}),
+	rememberRoot: async (root: string) => [root, "/older"],
 }));
 
 import { useSessionPersistence } from "@/ui/app/useSessionPersistence";
@@ -74,7 +75,7 @@ function settersOf(buffers: FileBuffer[], notices: string[], splits: unknown[] =
 		onTerminalOpen: () => {},
 		onDisasmOpen: () => {},
 		onPanelOpen: () => {},
-		onRecentRoots: () => {},
+		onRecentRoots: (_roots: string[]) => {},
 		onRecentFiles: () => {},
 		onNewProjectParent: () => {},
 		onDockTab: () => {},
@@ -111,6 +112,21 @@ describe("useSessionPersistence restore", () => {
 		expect(notices).toEqual(["could not reopen 1 tab: too-big.rs: File is too large to open"]);
 		// The window was built hidden, so the restore must have shown it.
 		expect(revealed).toContain("main");
+	});
+
+	test("a restored project joins the recent roots", async () => {
+		const recent: string[][] = [];
+		const setters = settersOf([], []);
+		setters.onRecentRoots = (roots: string[]) => {
+			recent.push(roots);
+		};
+		const snapshotRef = { current: null } as unknown as RefObject<SessionSnapshot>;
+
+		const { result } = renderHook(() => useSessionPersistence({ snapshotRef, setters }));
+		await waitFor(() => expect(result.current.restoredRef.current).toBe(true));
+
+		// The launch-time read lands first; the restored open must then put the project on top.
+		expect(recent.at(-1)).toEqual(["/p", "/older"]);
 	});
 
 	test("the split is put back and the terminal tabs wait for the panel that draws them", async () => {
