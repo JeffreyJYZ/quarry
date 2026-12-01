@@ -13,8 +13,8 @@ export type SearchOptions = {
 	wholeWord: boolean;
 	/**
 	 * Match the backend's smart case: with the case toggle off, a pattern carrying an uppercase
-	 * literal stays exact. The project palette sets it because the search and replace commands both
-	 * apply that rule; the in-file search leaves it off, where the toggle means what it says.
+	 * literal stays exact. The project palette and the in-file bar both set it, so neither can show
+	 * a match the writer would not make.
 	 */
 	smartCase?: boolean;
 };
