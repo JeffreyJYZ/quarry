@@ -1,5 +1,6 @@
 import type { GitStatus, ProjectInfo } from "@/lib/project/api";
 import type { FileEntry } from "@/lib/project/api";
+import type { TreeProblems } from "@/lib/problems/tree";
 import type { WatchBatch } from "@/lib/project/watch";
 import FileTree from "@/ui/components/FileTree";
 import Outline from "@/ui/outline/Outline";
@@ -29,6 +30,8 @@ export type SideRailProps = {
 		string,
 		"modified" | "added" | "deleted" | "renamed" | "untracked" | "conflicted"
 	>;
+	/** Per-file and per-folder diagnostic counts, from the problems store. */
+	problems: TreeProblems;
 	diffPath: string | null;
 	onOpenFile: (entry: FileEntry) => void;
 	onRestartLsp: () => void;
@@ -92,6 +95,7 @@ export default function SideRail(props: SideRailProps) {
 						revealToken={props.revealToken}
 						watch={props.watch}
 						changes={props.changes}
+						problems={props.problems}
 						onRestartLsp={props.onRestartLsp}
 					/>
 					<Splitter

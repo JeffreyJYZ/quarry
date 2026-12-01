@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
 	initialActive,
+	NO_ANSWER,
+	NO_SYMBOLS,
 	stepActive,
 	structureRows,
 	structureSession,
@@ -108,7 +110,7 @@ describe("structureSession", () => {
 });
 
 describe("structureStatus", () => {
-	const ready = { source: "ready" as const, loading: false, error: null };
+	const ready = { source: "ready" as const, loading: false, error: null, unanswered: false };
 
 	test("names the cause instead of drawing an empty box", () => {
 		expect(
@@ -121,9 +123,15 @@ describe("structureStatus", () => {
 			structureStatus({ ...ready, source: "no-server", symbolCount: 0, rowCount: 0 }),
 		).toEqual({ text: "No language server for this file.", tone: "info" });
 		expect(structureStatus({ ...ready, symbolCount: 0, rowCount: 0 })).toEqual({
-			text: "The language server returned no symbols for this file.",
+			text: NO_SYMBOLS,
 			tone: "info",
 		});
+	});
+
+	test("an ask that was retried is not an answer, so it does not claim the server said nothing", () => {
+		const asked = structureStatus({ ...ready, unanswered: true, symbolCount: 0, rowCount: 0 });
+		expect(asked).toEqual({ text: NO_ANSWER, tone: "info" });
+		expect(asked?.text).not.toBe(NO_SYMBOLS);
 	});
 
 	test("loading, an error and a filter with no match each say their own thing", () => {

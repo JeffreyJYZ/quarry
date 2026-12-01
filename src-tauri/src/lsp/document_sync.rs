@@ -66,7 +66,24 @@ pub fn open_document(session: &mut Session, path: &str, text: String) -> Result<
 /// re-announcing it would hand the server an older copy than the one it is analysing.
 pub fn ensure_open(session: &mut Session, path: &str) -> Result<(), String> {
     if session.documents.contains_key(path) {
-        return Ok(());
+        // A document the session holds with no text is not the buffer's: it is a `didOpen` that ran
+        // before the editor had loaded the file. clangd answers `documentSymbol` with an empty list
+        // for an empty document, which reads as "this file has no symbols" and never recovers,
+        // because every later ask short-circuits here. Read the file again instead.
+        let empty = session
+            .document_texts
+            .get(path)
+            .is_none_or(String::is_empty);
+        if !empty {
+            return Ok(());
+        }
+        let text = read_document(path)?;
+        if text.is_empty() {
+            return Ok(());
+        }
+        crate::logging::lsp_document_reannounced(path);
+        drop_document(session, path)?;
+        return open_document(session, path, text).map(|_| ());
     }
     let text = read_document(path)?;
     open_document(session, path, text).map(|_| ())
@@ -152,38 +169,4 @@ fn store_document(session: &mut Session, path: &str, version: u32, text: &str) {
     session
         .document_texts
         .insert(path.to_string(), text.to_string());
-}
-
-/// One `didChange`, incremental where only a tail moved and full-document otherwise.
-fn change_message(path: &str, version: u32, old_text: &str, text: &str) -> Value {
-    let Some(range) = incremental_range(old_text, text) else {
-        return notification(
-            "textDocument/didChange",
-            json!({
-                "textDocument": { "uri": path_to_uri(path), "version": version },
-                "contentChanges": [{ "text": text }],
-            }),
-        );
-    };
-
-    // replacement text is the tail of `new` from the first differing utf-16 position
-    let new_text = replaced_tail(old_text, text);
-    notification(
-        "textDocument/didChange",
-        json!({
-            "textDocument": { "uri": path_to_uri(path), "version": version },
-            "contentChanges": [{ "range": range, "text": new_text }],
-        }),
-    )
-}
-
-/// The tail of `text` from the first position where it stops matching `old_text`.
-fn replaced_tail(old_text: &str, text: &str) -> String {
-    let old_u: Vec<u16> = old_text.encode_utf16().collect();
-    let new_u: Vec<u16> = text.encode_utf16().collect();
-    let mut p = 0usize;
-    while p < old_u.len() && p < new_u.len() && old_u[p] == new_u[p] {
-        p += 1;
-    }
-    String::from_utf16_lossy(&new_u[p..])
 }

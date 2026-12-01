@@ -29,7 +29,7 @@ describe("the split editor chord", () => {
 
 	test("the shortcut sheet documents exactly the chord the binding answers to", () => {
 		const entry = SHORTCUT_GROUPS.flatMap((group) => group.entries).find(
-			(candidate) => candidate.action === "Split editor right",
+			(candidate) => candidate.action === "Toggle the split editor",
 		);
 		expect(entry).toBeDefined();
 		expect(entry?.keys).toEqual(["Cmd", "`"]);

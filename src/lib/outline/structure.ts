@@ -79,18 +79,26 @@ export function structureSession(
 	return kind === null ? null : sessionId(kind, root);
 }
 
+/** The line a panel shows when the answer was an empty list, not a failure. */
+export const NO_SYMBOLS = "The language server returned no symbols for this file.";
+
+/** The line a panel shows when the ask failed in a way that is retried, so nothing was answered. */
+export const NO_ANSWER = "The language server has not answered yet.";
+
 export type StructureStatus = { text: string; tone: "info" | "error" } | null;
 
 /**
  * The one line the popup shows instead of a list, or null when it has rows.
  *
- * Each state names its own cause: an empty box would leave "no file", "no server" and "the server
- * returned nothing" indistinguishable, and they need different fixes.
+ * Each state names its own cause: an empty box would leave "no file", "no server", "the ask was
+ * retried and has not answered" and "the server answered with nothing" indistinguishable, and they
+ * need different fixes — one is a wait, the other is the server's own verdict on the file.
  */
 export function structureStatus(input: {
 	source: StructureSource;
 	loading: boolean;
 	error: string | null;
+	unanswered: boolean;
 	symbolCount: number;
 	rowCount: number;
 }): StructureStatus {
@@ -99,9 +107,8 @@ export function structureStatus(input: {
 		return { text: "No language server for this file.", tone: "info" };
 	if (input.error !== null) return { text: input.error, tone: "error" };
 	if (input.loading && input.symbolCount === 0) return { text: "loading symbols…", tone: "info" };
-	if (input.symbolCount === 0) {
-		return { text: "The language server returned no symbols for this file.", tone: "info" };
-	}
+	if (input.unanswered) return { text: NO_ANSWER, tone: "info" };
+	if (input.symbolCount === 0) return { text: NO_SYMBOLS, tone: "info" };
 	if (input.rowCount === 0) return { text: "No symbol matches.", tone: "info" };
 	return null;
 }

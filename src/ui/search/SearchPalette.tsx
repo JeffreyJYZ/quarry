@@ -2,9 +2,11 @@ import { previewFlags, resultSummary, searchFlags } from "@/lib/search/model";
 import type { FileBuffer } from "@/lib/project/buffer";
 import { useDialogFocus } from "@/ui/app/useDialogFocus";
 import "@/ui/search/search.css";
+import { GlobRow } from "./GlobRow";
 import { SearchHead } from "./SearchHead";
 import { SearchReplace } from "./SearchReplace";
 import { SearchResults } from "./SearchResults";
+import { useGlobs } from "./useGlobs";
 import { useReplace } from "./useReplace";
 import { useSearchQuery } from "./useSearchQuery";
 import { useSearchToggles } from "./useSearchToggles";
@@ -36,12 +38,14 @@ export default function SearchPalette({
 	onFilesReplaced,
 }: SearchPaletteProps) {
 	const toggles = useSearchToggles();
+	const globs = useGlobs();
 	const search = useSearchQuery({
 		root,
 		initialQuery,
 		onOpen,
 		options: toggles.options,
 		wholeWord: toggles.wholeWord,
+		filter: globs.filter,
 	});
 	const replace = useReplace({
 		root,
@@ -50,6 +54,9 @@ export default function SearchPalette({
 		options: toggles.options,
 		buffers,
 		onFilesReplaced,
+		// Every replace re-runs the query it listed, so a replaced row disappears instead of
+		// pointing at a hit that no longer exists.
+		onReplaced: search.refresh,
 		setBusy: search.setBusy,
 		setError: search.setError,
 	});
@@ -76,8 +83,12 @@ export default function SearchPalette({
 		state = "Press Enter to search this project.";
 	} else if (search.report === null) {
 		state = "Press Enter to search this project.";
-	} else if (search.report.matches.length === 0) {
-		state = "No matches.";
+	} else if (search.rows.length === 0) {
+		// A glob filter that removed every row must not read as "the project has no match".
+		state =
+			search.unfiltered > 0
+				? `No matches under the glob filter (${search.unfiltered} without it).`
+				: "No matches.";
 	} else {
 		state = resultSummary(search.report, search.rows.length, search.fileCount);
 	}
@@ -110,6 +121,14 @@ export default function SearchPalette({
 				onMove={search.move}
 				onSubmit={search.submit}
 			/>
+			<GlobRow
+				includeText={globs.includeText}
+				excludeText={globs.excludeText}
+				summary={globs.summary}
+				onInclude={globs.setIncludeText}
+				onExclude={globs.setExcludeText}
+				onClear={globs.clear}
+			/>
 			<SearchReplace
 				showReplace={replace.showReplace}
 				replacement={replace.replacement}
@@ -132,6 +151,10 @@ export default function SearchPalette({
 					active={search.active}
 					onActive={search.setActive}
 					onOpen={onOpen}
+					onReplaceOne={(path, line, column) =>
+						void replace.doReplaceOne(path, line, column)
+					}
+					onReplaceFile={(path) => void replace.doReplaceFile(path)}
 					listRef={search.listRef}
 				/>
 			) : null}

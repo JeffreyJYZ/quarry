@@ -11,6 +11,24 @@
 	font-weight: 700;
 }
 
+/* A row's diagnostics: the two the app already colours, drawn only when there is one. */
+.tree-problems {
+	display: inline-flex;
+	flex: 0 0 auto;
+	gap: 4px;
+	font-family: var(--mono);
+	font-size: 10px;
+	line-height: 1;
+}
+
+.tree-problem.error {
+	color: var(--danger);
+}
+
+.tree-problem.warning {
+	color: var(--warn);
+}
+
 .tree-dir-dot {
 	display: inline-block;
 	width: 6px;
@@ -88,51 +106,6 @@ button.tree-note {
 
 .tabstrip::-webkit-scrollbar {
 	height: 0;
-}
-
-.breadcrumb {
-	display: flex;
-	flex: 0 0 24px;
-	align-items: center;
-	gap: 4px;
-	min-width: 0;
-	padding: 0 10px;
-	border-bottom: 1px solid var(--line);
-	background: var(--panel);
-	overflow-x: auto;
-	overflow-y: hidden;
-	white-space: nowrap;
-	font-family: var(--mono);
-	font-size: 11px;
-	color: var(--muted);
-}
-
-.breadcrumb::-webkit-scrollbar {
-	height: 0;
-}
-
-.breadcrumb-item {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-}
-
-.breadcrumb-path {
-	color: var(--muted);
-}
-
-.breadcrumb-symbol {
-	background: none;
-	border: none;
-	padding: 0;
-	color: var(--accent);
-	cursor: pointer;
-	font: inherit;
-}
-
-.breadcrumb-sep {
-	margin: 0 2px;
-	color: var(--muted);
 }
 
 .tab {

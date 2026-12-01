@@ -13,6 +13,8 @@ export type StructureSymbols = {
 	symbols: LspSymbol[];
 	loading: boolean;
 	error: string | null;
+	/** The ask failed the way the UI retries it, so no answer exists yet — not an empty one. */
+	unanswered: boolean;
 };
 
 const NONE: LspSymbol[] = [];
@@ -32,12 +34,14 @@ export function useStructureSymbols(
 	const [symbols, setSymbols] = useState<LspSymbol[]>(NONE);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [unanswered, setUnanswered] = useState(false);
 	const seqRef = useRef(0);
 
 	useEffect(() => {
 		const seq = ++seqRef.current;
 		setSymbols(NONE);
 		setError(null);
+		setUnanswered(false);
 		if (source !== "ready" || session === null || path === null) {
 			setLoading(false);
 			return;
@@ -47,15 +51,20 @@ export function useStructureSymbols(
 			(result) => {
 				if (seqRef.current !== seq) return;
 				setSymbols(result);
+				setUnanswered(false);
 				setLoading(false);
 			},
 			(failure: unknown) => {
 				if (seqRef.current !== seq) return;
-				setError(symbolFailureNotice(failure));
+				// A failure the retry rules swallow leaves no notice but is not an answer either:
+				// that third state is the one the popup used to draw as "no symbols".
+				const notice = symbolFailureNotice(failure);
+				setError(notice);
+				setUnanswered(notice === null);
 				setLoading(false);
 			},
 		);
 	}, [source, session, path, load]);
 
-	return { symbols, loading, error };
+	return { symbols, loading, error, unanswered };
 }
