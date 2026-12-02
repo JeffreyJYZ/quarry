@@ -10,9 +10,9 @@ pub mod tests_group_3 {
     use super::*;
     use crate::test_support::TempDir;
 
-    /// A C++ project that configures no program is told so, not shown an empty list.
+    /// A C++ project with no configured build tree is told about CTest, not shown an empty list.
     #[test]
-    pub fn a_cpp_project_with_no_configured_program_gets_a_note() {
+    pub fn a_cpp_project_with_no_configured_build_gets_a_note() {
         let dir = TempDir::new("dispatch-note");
         fs::write(
             dir.path().join("CMakeLists.txt"),
@@ -25,13 +25,17 @@ pub mod tests_group_3 {
 
         assert!(discovery.items.is_empty());
         assert!(discovery.program.is_none());
+        assert_eq!(discovery.notes.len(), 1, "notes: {:?}", discovery.notes);
         assert!(
-            discovery
-                .notes
-                .iter()
-                .any(|note| note.contains("no run configuration names a program")),
+            discovery.notes[0].contains("CTestTestfile.cmake"),
             "unexpected notes: {:?}",
             discovery.notes
+        );
+        assert!(
+            !discovery
+                .notes
+                .iter()
+                .any(|note| note.contains("run configuration"))
         );
     }
 }
