@@ -53,9 +53,9 @@ export function replaceProject(
 
 export type TestItem = {
 	name: string;
-	/** Test binary a name belongs to: a Cargo source path, or the gtest program. */
+	/** Where the name came from: a Cargo source path, the gtest program, or the CTest build dir. */
 	binary: string;
-	/** Which suite owns the name: `cargo` or `gtest`. */
+	/** Which suite owns the name: `cargo`, `gtest` or `ctest`. */
 	suite: string;
 };
 export type TestReport = { name: string; passed: boolean; output: string; durationMs: number };
@@ -73,6 +73,7 @@ export function listTests(root: string): Promise<TestDiscovery> {
 	return invoke<TestDiscovery>("list_tests", { root });
 }
 
-export function runTest(root: string, name: string): Promise<TestReport> {
-	return invoke<TestReport>("run_test", { root, name });
+/** `suite` comes from the listed TestItem: a CTest case can be named `Suite.Case` or `PlainCase`. */
+export function runTest(root: string, name: string, suite: string): Promise<TestReport> {
+	return invoke<TestReport>("run_test", { root, name, suite });
 }

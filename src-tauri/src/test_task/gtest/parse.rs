@@ -3,7 +3,8 @@
 /// One `--gtest_list_tests` entry: the suite and the case inside it.
 pub type SuiteCase = (String, String);
 
-/// A gtest case name is `Suite.Case`; a Cargo test name is a Rust path and never holds a dot.
+/// Legacy fallback for callers with no suite: a gtest name is `Suite.Case` and a Rust path holds `::`.
+/// The dock itself routes on `TestItem.suite`, because a CTest case can have either shape.
 pub fn looks_like_gtest(name: &str) -> bool {
     !name.contains("::") && name.contains('.')
 }

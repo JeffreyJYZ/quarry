@@ -13,8 +13,8 @@
 //! One case runs through the same capture path the Cargo runner uses, with
 //! `--gtest_filter=Suite.Case`, so its report lands in the dock exactly where a Cargo result does.
 //!
-//! A name with no `::` and a `.` is a gtest case; a Cargo test name is a Rust path (`a::b`) and
-//! can never contain a dot, so the two suites route without asking the frontend which one it meant.
+//! The dock routes by `TestItem.suite`: a CTest case may also be `Suite.Case`, so a name's shape can
+//! no longer choose the tool. `looks_like_gtest` remains only for callers that carry no suite.
 
 #![allow(unused_imports)]
 pub(crate) use crate::project;

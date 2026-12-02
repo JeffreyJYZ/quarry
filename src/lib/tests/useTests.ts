@@ -27,6 +27,8 @@ export function useTests(root: string | null): TestsController {
 		null,
 	);
 	const loadingRef = useRef(false);
+	/** Name → suite from the loaded list, so every run button routes by suite, not by name shape. */
+	const suitesRef = useRef<Map<string, string>>(new Map());
 	const loadedFor = useRef<string | null>(null);
 	const runningRef = useRef<Set<string>>(new Set());
 	const runningAll = useRef(false);
@@ -46,6 +48,7 @@ export function useTests(root: string | null): TestsController {
 		setSummary(null);
 		setRunAllProgress(null);
 		loadedFor.current = null;
+		suitesRef.current = new Map();
 		runningRef.current = new Set();
 		runAllToken.current += 1;
 		runningAll.current = false;
@@ -63,6 +66,7 @@ export function useTests(root: string | null): TestsController {
 			try {
 				const found = await listTests(target);
 				loadedFor.current = target;
+				suitesRef.current = new Map(found.items.map((item) => [item.name, item.suite]));
 				setItems(found.items);
 				setProgram(found.program);
 				setNotes(found.notes);
@@ -93,7 +97,7 @@ export function useTests(root: string | null): TestsController {
 			setRunning(new Set(runningRef.current));
 			let report: TestReport;
 			try {
-				report = await runTest(target, name);
+				report = await runTest(target, name, suitesRef.current.get(name) ?? "");
 			} catch (error) {
 				report = { name, passed: false, output: describeError(error), durationMs: 0 };
 			}
