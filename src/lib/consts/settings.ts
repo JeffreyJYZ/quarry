@@ -23,6 +23,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
 	terminalFontSize: 13,
 	...DEFAULT_TERMINAL_PREFERENCES,
 	formatOnSave: false,
+	/** Open unvisited source files so the server publishes problems for the whole project. */
+	backgroundDocuments: true,
 	buildProfile: "debug",
 	terminalPlacement: "bottom",
 	editorFontFamily: "",

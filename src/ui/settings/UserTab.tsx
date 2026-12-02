@@ -65,6 +65,25 @@ export function UserTab(props: {
 						onChange={(event) => onChange({ formatOnSave: event.target.checked })}
 					/>
 				</div>
+				<div className="settings-row">
+					<label htmlFor="settings-background-documents">
+						Background document analysis
+					</label>
+					<input
+						id="settings-background-documents"
+						type="checkbox"
+						checked={user.backgroundDocuments}
+						onChange={(event) =>
+							onChange({ backgroundDocuments: event.target.checked })
+						}
+					/>
+				</div>
+				<div className="settings-row">
+					<span className="settings-hint">
+						Opens the project's source files so problems appear for files you have not
+						visited. Uses language-server memory; turn off for a very large tree.
+					</span>
+				</div>
 			</section>
 
 			<AppearanceSection user={user} onChange={onChange} />

@@ -51,6 +51,8 @@ export type Preferences = ThemePreferences & {
 	terminalScrollback: number;
 	terminalLetterSpacing: number;
 	formatOnSave: boolean;
+	/** Background document opens for project-wide diagnostics; costs server memory on a big tree. */
+	backgroundDocuments: boolean;
 	buildProfile: BuildProfile;
 	terminalPlacement: TerminalPlacement;
 	/** Font families; empty means the built-in stack. */
@@ -133,6 +135,10 @@ export function normalizePreferences(input: unknown): Preferences {
 			typeof source.formatOnSave === "boolean"
 				? source.formatOnSave
 				: DEFAULT_PREFERENCES.formatOnSave,
+		backgroundDocuments:
+			typeof source.backgroundDocuments === "boolean"
+				? source.backgroundDocuments
+				: DEFAULT_PREFERENCES.backgroundDocuments,
 		buildProfile: readBuildProfile(source.buildProfile) ?? DEFAULT_PREFERENCES.buildProfile,
 		terminalPlacement: readPlacement(source.terminalPlacement),
 		editorFontFamily: readText(source.editorFontFamily),
