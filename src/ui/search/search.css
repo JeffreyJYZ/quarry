@@ -2,6 +2,8 @@
 	display: flex;
 	gap: 0.5rem;
 	align-items: center;
+	/* Same inset as the query row above it, so the placeholder is not flush to the dialog edge. */
+	padding: 0 12px;
 	margin-top: 0.5rem;
 }
 .search-preview {

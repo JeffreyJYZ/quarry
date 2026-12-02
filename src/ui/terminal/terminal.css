@@ -135,7 +135,8 @@
 	border: 0;
 	border-radius: 4px;
 	background: transparent;
-	color: var(--muted);
+	/* These glyphs are the only labels on the toolbar: read them at the same contrast as the title bar. */
+	color: var(--text);
 	cursor: pointer;
 }
 

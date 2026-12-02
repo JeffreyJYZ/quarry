@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { isTabActivation, rovingIndex } from "@/lib/tabs/roving";
-import { type Session, tabLabel } from "@/lib/terminal/sessions";
+import { displayLabels, type Session, tabLabel } from "@/lib/terminal/sessions";
 import TabRename from "@/ui/terminal/TabRename";
 import { TerminalIcon } from "@/ui/terminal/TerminalIcons";
 
@@ -34,6 +34,7 @@ export default function TerminalTabs({
 		0,
 		sessions.findIndex((s) => s.id === activeId),
 	);
+	const displayed = displayLabels(sessions);
 	const onRowKeyDown = (event: KeyboardEvent<HTMLDivElement>, index: number, id: number) => {
 		const target = event.target as HTMLElement | null;
 		if (target !== null && EDITABLE.has(target.tagName)) return;
@@ -55,7 +56,7 @@ export default function TerminalTabs({
 	return (
 		<div className="terminal-tabs" role="tablist" aria-label="Terminal sessions">
 			{sessions.map((s, index) => {
-				const label = tabLabel(s);
+				const label = displayed[index] ?? tabLabel(s);
 				const editing = editingId === s.id;
 				return (
 					<div
@@ -75,7 +76,7 @@ export default function TerminalTabs({
 						</span>
 						{editing ? (
 							<TabRename
-								value={label}
+								value={tabLabel(s)}
 								session={s}
 								updateSession={updateSession}
 								onDone={() => {

@@ -17,7 +17,7 @@ export default function RunInputRow({ canSend, onSend }: RunInputRowProps) {
 	const [input, setInput] = useState("");
 	return (
 		<form
-			className="run-log-input"
+			className={canSend ? "run-log-input" : "run-log-input idle"}
 			onSubmit={(event) => {
 				event.preventDefault();
 				if (!canSend) return;

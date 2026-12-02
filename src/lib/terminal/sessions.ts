@@ -66,6 +66,20 @@ export function tabLabel(session: Session): string {
 	return session.title ?? shortCwd(session.cwd);
 }
 
+/**
+ * Two shells opened in the same directory otherwise carry the same label, with only a hairline
+ * underline to tell them apart. Add a position only when names collide, so a lone tab keeps its
+ * name and a renamed tab keeps the name the user chose.
+ */
+export function displayLabels(sessions: Session[]): string[] {
+	const labels = sessions.map(tabLabel);
+	const counts = new Map<string, number>();
+	for (const label of labels) counts.set(label, (counts.get(label) ?? 0) + 1);
+	return labels.map((label, index) =>
+		(counts.get(label) ?? 0) > 1 ? `${label} ${index + 1}` : label,
+	);
+}
+
 /** A raw PTY chunk, for a renderer that needs bytes rather than the parsed line model. */
 export type RawOutputHandler = (ptyId: string, data: string) => void;
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { exitStatusText } from "@/lib/run/exitStatus";
 import { sticksToBottom } from "@/lib/run/stick";
 import { TOAST_MS } from "@/lib/consts/tests";
@@ -21,6 +21,8 @@ export type RunLogProps = {
 	onRerun: () => void;
 	/** One line to the running program, sent when Enter is pressed in the input row. */
 	onStdin: (text: string) => void;
+	/** The dock's Configure action, placed with the other log actions instead of on its own row. */
+	configure?: ReactNode;
 };
 
 export default function RunLog({
@@ -34,6 +36,7 @@ export default function RunLog({
 	onStop,
 	onRerun,
 	onStdin,
+	configure,
 }: RunLogProps) {
 	const ref = useRef<HTMLDivElement | null>(null);
 	const stickRef = useRef(true);
@@ -147,6 +150,7 @@ export default function RunLog({
 				)}
 				{copyStatus === null ? null : <span className="run-copy-status">{copyStatus}</span>}
 				<div className="run-log-actions">
+					{configure ?? null}
 					<button
 						type="button"
 						className="dock-action"
