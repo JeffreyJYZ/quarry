@@ -16,6 +16,8 @@ pub fn install(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     for failure in windows::restore_windows(app.handle()) {
         eprintln!("quarry window restore: {failure}");
     }
+    // A cold start keeps its CLI request in argv. The webview drains it once it has restored.
+    crate::open_request::dispatch_startup(app.handle());
     // Every window was built hidden; the frontend reveals its own once its state is in, and this
     // shows any window that never got that far.
     windows::schedule_reveal(app.handle());

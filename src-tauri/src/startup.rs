@@ -37,6 +37,12 @@ pub fn startup_ms() -> u128 {
     process_start().elapsed().as_millis()
 }
 
+/// The crate version, for the title bar's About row.
+#[tauri::command]
+pub fn version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
 #[cfg(test)]
 mod tests {
     use super::format_startup_deltas;
