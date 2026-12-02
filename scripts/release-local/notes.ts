@@ -1,11 +1,14 @@
 /**
  * Composing release notes from merged pull requests.
  *
- * A release body used to be a list of commit subjects: it told a reader which files moved, not what
- * changed for them. Every subject carries its PR number, so the PR title fills the one-line index and
- * its body supplies the detail under the entry. GitHub is optional: a release that publishes with a
- * plain subject list is worth more than no release at all, so every lookup degrades to that body.
+ * A release body used to open with an index and three flat lists of PR titles, so a build fix read as
+ * equal to a new capability and every entry spoke in conventional-commit language. Now the reader
+ * meets one plain sentence per visible change first; commit subjects and PR numbers follow in a
+ * separate section for whoever wants the detail. GitHub is optional: every lookup degrades to the
+ * subjects git already gave us, so a release that publishes is worth more than no release at all.
  */
+
+import { plainSentence } from "./notes-sentence";
 
 export interface PullRequest {
 	title: string;
@@ -29,10 +32,10 @@ export interface Entry {
 
 const HEAVY = new Set(["chore", "test", "docs", "refactor", "style", "ci", "build", "perf"]);
 
-const GROUPS: Array<{ group: Group; heading: string }> = [
-	{ group: "fixes", heading: "Fixes" },
-	{ group: "features", heading: "Features" },
-	{ group: "under", heading: "Under the hood" },
+/** Two sections over the groups `groupFor` already defines; no second taxonomy. */
+const SECTIONS: Array<{ heading: string; groups: Group[]; plain: boolean }> = [
+	{ heading: "What you'll notice", groups: ["features", "fixes"], plain: true },
+	{ heading: "Behind the scenes", groups: ["under"], plain: false },
 ];
 
 /** A version bump says nothing to a reader and belongs in no group. */
@@ -72,25 +75,6 @@ export function firstProseParagraph(body: string): string {
 	return "";
 }
 
-/**
- * The display title: no `type(scope):` prefix (the section says it) and no trailing `(#NNN)`, which
- * the entry appends itself.
- */
-function titleOf(pr: PullRequest | null, subject: string): string {
-	if (pr === null) return subject.replace(/\s*\(#\d+\)\s*$/, "");
-	const title = pr.title.trim() || subject;
-	return title.replace(/\s*\(#\d+\)\s*$/, "").replace(/^[a-z]+(?:\([^)]*\))?:\s*/i, "");
-}
-
-/**
- * The index at the top: a count and the displayed titles, nothing copied from the bodies. It cannot
- * disagree with the sections below because both come from the same title strings.
- */
-export function summaryIndex(titles: string[]): string {
-	const count = titles.length === 1 ? "One" : titles.length === 2 ? "Two" : String(titles.length);
-	return `${count} change${titles.length === 1 ? "" : "s"}: ${titles.join("; ")}.`;
-}
-
 /** One line, with the dmg name built from the version of the tag being released. */
 export function updateLine(version: string): string {
 	return `quarry self-updates; restart when a new version is offered. For a manual install, download quarry_${version}_universal.dmg from this release.`;
@@ -99,9 +83,9 @@ export function updateLine(version: string): string {
 /**
  * The markdown body for one range.
  *
- * The summary leads, the grouped entries follow, and the update line closes. A PR that cannot be read
- * stays a bare subject; if none can be read the whole body is today's subject list, with a line saying
- * why there is no summary.
+ * Every visible feature and fix becomes one plain sentence under the first heading, capabilities
+ * before rough edges because `groupFor` puts features first here. Internal subjects stay unedited
+ * under the second heading, each with its PR number. The update line always closes.
  */
 export function composeNotes(commit: string, version: string, sources: NotesSources): string {
 	const previous = sources.previousTag(commit);
@@ -118,39 +102,31 @@ export function composeNotes(commit: string, version: string, sources: NotesSour
 			const pr = sources.pullRequest(entry.number);
 			if (pr !== null) prs.set(entry.number, pr);
 		} catch {
-			// an unreadable PR is a bare subject entry, never a failed release
+			// an unreadable PR is a bare subject, never a failed release
 		}
 	}
 
 	const lines: string[] = [];
-	if (prs.size === 0) {
-		lines.push("Summary unavailable: could not read the merged pull requests.", "");
-		lines.push(...entries.map((entry) => `- ${entry.subject}`));
-		lines.push("", "## How to update", "", updateLine(version));
-		return lines.join("\n");
-	}
-
-	const displayed = entries.map((entry) => ({
-		entry,
-		title: titleOf(
-			entry.number === null ? null : (prs.get(entry.number) ?? null),
-			entry.subject,
-		),
-	}));
-	lines.push(summaryIndex(displayed.map((item) => item.title)), "");
-
-	for (const { group, heading } of GROUPS) {
-		const inGroup = displayed.filter((item) => item.entry.group === group);
-		if (inGroup.length === 0) continue;
-		lines.push(`## ${heading}`, "");
-		for (const { entry, title } of inGroup) {
-			const pr = entry.number === null ? null : (prs.get(entry.number) ?? null);
-			const suffix = entry.number === null ? "" : ` (#${entry.number})`;
-			lines.push(`- ${title}${suffix}`);
-			const paragraph = pr === null ? "" : firstProseParagraph(pr.body);
-			if (paragraph !== "") lines.push("", `  ${paragraph}`);
-			lines.push("");
+	for (const section of SECTIONS) {
+		const hasAny = entries.some(
+			(entry) => entry.group !== null && section.groups.includes(entry.group),
+		);
+		if (!hasAny) continue;
+		lines.push(`## ${section.heading}`, "");
+		for (const group of section.groups) {
+			for (const entry of entries.filter((item) => item.group === group)) {
+				if (!section.plain) {
+					lines.push(`- ${entry.subject}`);
+					continue;
+				}
+				const pr = entry.number === null ? null : (prs.get(entry.number) ?? null);
+				const title = pr?.title.trim() ? pr.title : entry.subject;
+				const paragraph = pr === null ? "" : firstProseParagraph(pr.body);
+				const suffix = entry.number === null ? "" : ` (#${entry.number})`;
+				lines.push(`- ${plainSentence(paragraph, title)}${suffix}`);
+			}
 		}
+		lines.push("");
 	}
 
 	lines.push("## How to update", "", updateLine(version));
