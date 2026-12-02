@@ -222,14 +222,14 @@ bun run build         # type check + vite build
 bun run verify:bundle # check version agreement, .app, signature, launch smoke
 ```
 
-Rust tests run from the Tauri crate: `cd src-tauri && cargo test`. Rust checks run there too: `cd src-tauri && cargo check --all-targets` and `cd src-tauri && cargo clippy --all-targets -- -D warnings`.
+Rust tests run from the Tauri crate: `cd src-tauri && cargo test --workspace`. Rust checks run there too: `cd src-tauri && cargo check --workspace --all-targets` and `cd src-tauri && cargo clippy --workspace --all-targets -- -D warnings`.
 
 ### `quarry` command
 
-The CLI is a second binary in the same crate. Build it and put it on `PATH` under the name `quarry`:
+The CLI is its own crate (`src-tauri/cli`) in the same Cargo workspace. Keeping it out of the app package leaves one binary for the macOS bundler. Build it and put it on `PATH` under the name `quarry`:
 
 ```sh
-cargo build --release --bin quarry-cli --manifest-path src-tauri/Cargo.toml
+cargo build --release -p quarry-cli --manifest-path src-tauri/Cargo.toml
 ln -sf "$PWD/src-tauri/target/release/quarry-cli" ~/.local/bin/quarry
 ```
 
