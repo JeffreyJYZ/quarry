@@ -38,6 +38,11 @@ export const lintStyles = {
 	".cm-lintRange-info": { backgroundImage: squiggle(lint.info) },
 	".cm-lintRange-hint": { backgroundImage: squiggle(lint.hint) },
 	".cm-lintRange-active": { backgroundColor: "rgba(229, 192, 123, 0.18)" },
+	/* One box for every shape: swapping a severity's glyph must not resize it. */
+	".cm-lint-marker": {
+		width: "1em",
+		height: "1em",
+	},
 	".cm-lint-marker-error": {
 		content: marker(lint.error, "#a64d55", "M20 5a15 15 0 1 0 0 30a15 15 0 1 0 0-30"),
 	},
@@ -47,7 +52,10 @@ export const lintStyles = {
 	".cm-gutter-lint": {
 		width: "1.2em",
 		"& .cm-gutterElement": {
-			padding: "0 2px 0 4px",
+			display: "flex",
+			alignItems: "center",
+			justifyContent: "center",
+			padding: "0",
 		},
 	},
 	".cm-tooltip-lint": {
