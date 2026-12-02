@@ -3106,6 +3106,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "quarry-cli"
+version = "0.1.0-alpha.114"
+dependencies = [
+ "quarry",
+]
+
+[[package]]
 name = "quick-xml"
 version = "0.42.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -8,6 +8,11 @@ edition = "2024"
 # to be told which one is the application it packages.
 default-run = "quarry"
 
+# The CLI is a separate crate: a second binary in this package makes Tauri's bundler expect it in
+# every target output, including the `universal-apple-darwin` pseudo-target cargo cannot build.
+[workspace]
+members = [".", "cli"]
+
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [lib]

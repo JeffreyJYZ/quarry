@@ -68,7 +68,12 @@ const FRONTEND: Step[] = [
 ];
 
 const RUST: Step[] = [
-	{ name: "cargo fmt --check", command: "cargo", args: ["fmt", "--check"], cwd: TAURI },
+	{
+		name: "cargo fmt --all --check",
+		command: "cargo",
+		args: ["fmt", "--all", "--check"],
+		cwd: TAURI,
+	},
 	/**
 	 * `cargo nextest` when it is installed, plain `cargo test` otherwise.
 	 *
@@ -77,12 +82,22 @@ const RUST: Step[] = [
 	 * fresh checkout and CI working without an extra install, and the step name says which ran.
 	 */
 	Bun.which("cargo-nextest") === null
-		? { name: "cargo test", command: "cargo", args: ["test"], cwd: TAURI }
-		: { name: "cargo nextest", command: "cargo", args: ["nextest", "run"], cwd: TAURI },
+		? {
+				name: "cargo test --workspace",
+				command: "cargo",
+				args: ["test", "--workspace"],
+				cwd: TAURI,
+			}
+		: {
+				name: "cargo nextest --workspace",
+				command: "cargo",
+				args: ["nextest", "run", "--workspace"],
+				cwd: TAURI,
+			},
 	{
-		name: "cargo clippy",
+		name: "cargo clippy --workspace",
 		command: "cargo",
-		args: ["clippy", "--all-targets", "--", "-D", "warnings"],
+		args: ["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"],
 		cwd: TAURI,
 	},
 ];

@@ -44,7 +44,11 @@
 - `src-tauri/src/lib.rs`, `boot.rs`, `startup.rs` — plugin registration, startup dispatch, command.
 - `src-tauri/src/open_request/` — argv contract, socket transport, per-window queue, routing,
   window selection and their tests.
-- `src-tauri/src/bin/quarry-cli/` — the CLI binary, path/line parsing, app lookup and tests.
+- `src-tauri/cli/` — the CLI crate (`src/main.rs` plus its modules), path/line parsing, app lookup
+  and tests. It moved out of `src-tauri/src/bin/quarry-cli/` after alpha.114: a second binary in the
+  app package made Tauri's macOS bundler expect `quarry-cli` in the `universal-apple-darwin` output,
+  which plain cargo cannot build. The app package has one binary again; `default-run = "quarry"`
+  stays.
 - `src/ui/app/useOpenPath.ts`, `useShellGlue.ts` — the webview side of the queue.
 - `README.md` — build/install lines and behavior.
 - `src/lib/themes/derive.test.ts`, `src/ui/todo/todo.css` — baseline lint fixes.
@@ -56,8 +60,14 @@
 - file size, types, scripts, docs dependencies, unstyled classes, format, lint
 - `cargo fmt --check`, `cargo nextest`, `cargo clippy`, frontend tests
 
-`cargo check --all-targets` and `cargo build --bin quarry --bin quarry-cli` also passed, with
-`CARGO_TARGET_DIR=/Users/jyz/dev/monorepos/quarry/src-tauri/target` on every cargo call.
+`cargo check --workspace --all-targets` and `cargo build --release -p quarry-cli` also passed, with
+`CARGO_TARGET_DIR=/Users/jyz/dev/monorepos/quarry/src-tauri/target` on every cargo call. The CLI
+build line is `cargo build --release -p quarry-cli --manifest-path src-tauri/Cargo.toml`; the gate
+runs cargo checks, tests and clippy with `--workspace` or `--all` so the CLI crate is included.
+
+`tauri build --bundles app --target universal-apple-darwin` bundles `quarry.app` and its updater
+archive again with no missing-binary copy, and `bun run gate` passes all 11 steps with the CLI
+tests included. `default-run = "quarry"` is unchanged.
 
 Argument tests cover no argument, one path, a missing path, more than one path, `file:line`,
 a Windows drive and a positive-line check. `open_request::tests_transport` binds a fake Unix
