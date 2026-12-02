@@ -98,7 +98,7 @@ pub mod tests_group_2 {
 
     #[cfg(unix)]
     #[test]
-    fn a_gtest_shaped_ctest_case_routes_by_suite_without_duplicates() {
+    fn a_named_program_owns_discovery_and_suite_still_routes_a_run() {
         let Some((_directory, root)) = project("ctest-suite-routing", true) else {
             return;
         };
@@ -119,14 +119,15 @@ pub mod tests_group_2 {
             discovery.items
         );
         assert_eq!(dotted[0].suite, gtest::GTEST_SUITE);
-        assert_eq!(
+        assert!(
             discovery
                 .items
                 .iter()
-                .filter(|item| item.suite == CTEST_SUITE)
-                .count(),
-            2
+                .all(|item| item.suite == gtest::GTEST_SUITE),
+            "CTest must not be consulted when a program is named: {:?}",
+            discovery.items
         );
+        assert!(discovery.notes.is_empty(), "notes: {:?}", discovery.notes);
 
         let via_ctest = crate::test_task::dispatch::run(&root_arg, "GTestSuite.CaseA", CTEST_SUITE)
             .expect("ctest run");

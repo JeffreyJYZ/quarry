@@ -1,9 +1,9 @@
 //! The dock's three test sources: Cargo, GoogleTest and CTest, and one single-test run command.
 //!
-//! Discovery asks every suite the project can have. A source that fails becomes one sentence in
-//! `notes`; a CMake tree with no `CTestTestfile.cmake` explains that instead of showing an empty
-//! list beside an empty GoogleTest note. A CTest case whose name duplicates a GoogleTest case is
-//! dropped, so a CMake project with GoogleTest is not listed twice.
+//! Discovery asks a configured GoogleTest program first: its cases, its note, or its timeout decide
+//! the answer. CTest is consulted only when no run configuration names a program, and it never puts a
+//! note in front of a GoogleTest answer. One source that fails becomes one sentence in `notes`, never
+//! two. The two sources are never both listed, so a GoogleTest project cannot show duplicate cases.
 //!
 //! A run routes on `TestItem.suite`, never on the name's shape: a CTest case can be `Suite.Case` or
 //! `PlainCase`, so neither shape identifies its tool. Callers without a suite keep the old name-shape
@@ -12,7 +12,6 @@
 #![allow(unused_imports)]
 
 use super::*;
-use std::collections::HashSet;
 
 #[tauri::command]
 pub async fn list_tests(root: String) -> Result<TestDiscovery, String> {
@@ -44,6 +43,9 @@ pub fn list(root: &str) -> Result<TestDiscovery, String> {
         }
     }
 
+    // A named program owns discovery. Asking it first matters: a program that never answers must
+    // report its timeout, not be skipped in favour of a CTest note.
+    let program_named = gtest::has_program(&info);
     let mut gtest_items = Vec::new();
     let mut gtest_note = None;
     if gtest::should_probe(&info) {
@@ -59,7 +61,7 @@ pub fn list(root: &str) -> Result<TestDiscovery, String> {
 
     let mut ctest_items = Vec::new();
     let mut ctest_note = None;
-    if matches!(info.kind, ProjectKind::Cmake | ProjectKind::CompileCommands) {
+    if !program_named && matches!(info.kind, ProjectKind::Cmake | ProjectKind::CompileCommands) {
         match ctest::list_ctest(&info) {
             Ok(found) => {
                 ctest_items = found.items;
@@ -69,21 +71,13 @@ pub fn list(root: &str) -> Result<TestDiscovery, String> {
         }
     }
 
-    // One explanation, not two: for a CMake tree the CTest gap is the one to show.
+    // One explanation, not two. With no program to ask, CTest's gap is the useful one; with a named
+    // program, no CTest note exists and the program's own answer or failure stands.
     if let Some(note) = ctest_note.or(gtest_note) {
         discovery.notes.push(note);
     }
     discovery.items.extend(gtest_items);
-    let mut seen: HashSet<String> = discovery
-        .items
-        .iter()
-        .map(|item| item.name.clone())
-        .collect();
-    for item in ctest_items {
-        if seen.insert(item.name.clone()) {
-            discovery.items.push(item);
-        }
-    }
+    discovery.items.extend(ctest_items);
     Ok(discovery)
 }
 
