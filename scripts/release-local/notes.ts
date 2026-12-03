@@ -8,6 +8,7 @@
  * subjects git already gave us, so a release that publishes is worth more than no release at all.
  */
 
+import { byScope, isReleaseMeta } from "./notes-order";
 import { plainSentence } from "./notes-sentence";
 
 export interface PullRequest {
@@ -58,7 +59,13 @@ export function prNumber(subject: string): number | null {
 }
 
 export function entryFrom(subject: string): Entry {
-	return { subject, number: prNumber(subject), group: groupFor(subject) };
+	const group = groupFor(subject);
+	// A change about the notes or the release still earns its raw subject, but never the first section.
+	return {
+		subject,
+		number: prNumber(subject),
+		group: group === null ? null : isReleaseMeta(subject) ? "under" : group,
+	};
 }
 
 /** The first paragraph that is prose, not a heading, list or fence. */
@@ -84,8 +91,10 @@ export function updateLine(version: string): string {
  * The markdown body for one range.
  *
  * Every visible feature and fix becomes one plain sentence under the first heading, capabilities
- * before rough edges because `groupFor` puts features first here. Internal subjects stay unedited
- * under the second heading, each with its PR number. The update line always closes.
+ * before rough edges because `groupFor` puts features first here, then by the scope table in
+ * `notes-order.ts` so a person touches the first row before the last. Subjects about the notes or
+ * the release move to the second heading unedited, beside the internal ones. The update line
+ * always closes.
  */
 export function composeNotes(commit: string, version: string, sources: NotesSources): string {
 	const previous = sources.previousTag(commit);
@@ -114,7 +123,8 @@ export function composeNotes(commit: string, version: string, sources: NotesSour
 		if (!hasAny) continue;
 		lines.push(`## ${section.heading}`, "");
 		for (const group of section.groups) {
-			for (const entry of entries.filter((item) => item.group === group)) {
+			const grouped = entries.filter((item) => item.group === group);
+			for (const entry of section.plain ? byScope(grouped) : grouped) {
 				if (!section.plain) {
 					lines.push(`- ${entry.subject}`);
 					continue;

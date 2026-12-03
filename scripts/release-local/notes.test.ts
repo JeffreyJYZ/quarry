@@ -89,14 +89,12 @@ describe("plain sentences", () => {
 		const notes = composeNotes(
 			"HEAD",
 			"1.0.0",
-			sources(["fix(build): app bundles again (#286)"], () => ({
-				title: "fix(build): move quarry-cli out of the app crate so the app bundles again",
+			sources(["fix(editor): centre the gutter markers (#286)"], () => ({
+				title: "fix(editor): centre lint gutter markers on the line",
 				body: "`alpha.114` could not be bundled:\n\nDetails follow.",
 			})),
 		);
-		expect(notes).toContain(
-			"- Move quarry-cli out of the app crate so the app bundles again. (#286)",
-		);
+		expect(notes).toContain("- Centre lint gutter markers on the line. (#286)");
 		expect(notes).not.toContain("could not be bundled");
 	});
 
