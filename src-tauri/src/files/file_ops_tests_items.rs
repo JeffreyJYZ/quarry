@@ -95,4 +95,56 @@ pub mod file_ops_tests {
         let err = delete_path(root.clone(), root).unwrap_err();
         assert_eq!(err, "cannot delete the project root");
     }
+
+    #[test]
+    fn a_file_moves_into_a_directory() {
+        let fixture = Fixture::new("move");
+        let root = fixture.path.to_string_lossy().into_owned();
+        fs::create_dir(fixture.path.join("dest")).unwrap();
+        fs::write(fixture.path.join("a.txt"), b"hello\n").unwrap();
+        let source = fixture.path.join("a.txt").to_string_lossy().into_owned();
+        let dest = fixture.path.join("dest").to_string_lossy().into_owned();
+        let moved = move_path(root, source.clone(), dest.clone()).unwrap();
+        assert_eq!(PathBuf::from(&moved), fixture.path.join("dest/a.txt"));
+        assert!(!PathBuf::from(source).exists());
+        assert_eq!(fs::read_to_string(&moved).unwrap(), "hello\n");
+    }
+
+    #[test]
+    fn a_folder_cannot_move_into_itself_or_its_descendant() {
+        let fixture = Fixture::new("recursive");
+        let root = fixture.path.to_string_lossy().into_owned();
+        fs::create_dir_all(fixture.path.join("outer/inner")).unwrap();
+        let outer = fixture.path.join("outer").to_string_lossy().into_owned();
+        let inner = fixture
+            .path
+            .join("outer/inner")
+            .to_string_lossy()
+            .into_owned();
+        assert_eq!(
+            move_path(root.clone(), outer.clone(), outer.clone()).unwrap_err(),
+            "cannot move a folder into itself or its descendant"
+        );
+        assert_eq!(
+            move_path(root, outer, inner).unwrap_err(),
+            "cannot move a folder into itself or its descendant"
+        );
+    }
+
+    #[test]
+    fn a_move_never_overwrites_an_existing_entry() {
+        let fixture = Fixture::new("collision");
+        let root = fixture.path.to_string_lossy().into_owned();
+        fs::create_dir(fixture.path.join("dest")).unwrap();
+        fs::write(fixture.path.join("a.txt"), b"source\n").unwrap();
+        fs::write(fixture.path.join("dest/a.txt"), b"keep\n").unwrap();
+        let source = fixture.path.join("a.txt").to_string_lossy().into_owned();
+        let dest = fixture.path.join("dest").to_string_lossy().into_owned();
+        let err = move_path(root, source, dest).unwrap_err();
+        assert!(err.contains("already exists"), "{err}");
+        assert_eq!(
+            fs::read_to_string(fixture.path.join("dest/a.txt")).unwrap(),
+            "keep\n"
+        );
+    }
 }

@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import type { FileEntry } from "@/lib/project/api";
 import { describeError } from "@/lib/project/errors";
-import { createDir, createFile, deletePath, renamePath } from "@/lib/project/fileOps";
+import { createDir, createFile, deletePath, movePath, renamePath } from "@/lib/project/fileOps";
 import { fileName, parentDir } from "@/lib/project/paths";
 import type { EditState } from "./FileTreeTypes";
 
@@ -63,6 +63,24 @@ export function useTreeMutations({
 		[root, refreshDir, onFileRenamed, onNotice, openFile],
 	);
 
+	/** Move an entry into a folder. Returns the new path, or null when the backend refused it. */
+	const moveEntry = useCallback(
+		async (source: string, targetDir: string): Promise<string | null> => {
+			try {
+				const moved = await movePath(root, source, targetDir);
+				refreshDir(parentDir(source) ?? root);
+				refreshDir(targetDir);
+				// The same remap rename uses: an open tab must save to the path its file now has.
+				onFileRenamed?.(source, moved);
+				return moved;
+			} catch (error) {
+				onNotice?.(describeError(error));
+				return null;
+			}
+		},
+		[root, refreshDir, onFileRenamed, onNotice],
+	);
+
 	const confirmDelete = useCallback(
 		async (path: string) => {
 			setDeleteConfirm(null);
@@ -88,6 +106,7 @@ export function useTreeMutations({
 		setDeleteConfirm,
 		setCreatedPath,
 		commitEdit,
+		moveEntry,
 		confirmDelete,
 	};
 }

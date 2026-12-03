@@ -23,6 +23,13 @@ export async function renamePath(root: string, oldPath: string, newName: string)
 	return path;
 }
 
+/** Move an entry into another directory; the backend refuses self/descendant moves and overwrites. */
+export async function movePath(root: string, source: string, targetDir: string): Promise<string> {
+	const path = await invoke<string>("move_path", { root, source, targetDir });
+	invalidateFileList(root);
+	return path;
+}
+
 export async function deletePath(root: string, path: string): Promise<void> {
 	await invoke<void>("delete_path", { root, path });
 	invalidateFileList(root);

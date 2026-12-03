@@ -92,6 +92,12 @@
 	background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
+.tree-row.drop-target {
+	background: color-mix(in srgb, var(--accent) 22%, transparent);
+	outline: 1px solid var(--accent);
+	outline-offset: -1px;
+}
+
 .tree-row:focus-visible {
 	outline: 1px solid var(--accent);
 	outline-offset: -1px;

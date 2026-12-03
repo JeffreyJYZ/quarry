@@ -180,6 +180,7 @@ pub fn run() {
             files::create_file,
             files::create_dir,
             files::rename_path,
+            files::move_path,
             files::delete_path,
             processes::list_processes,
             pty::pty_open,
