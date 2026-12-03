@@ -26,7 +26,8 @@
 	border-bottom: 1px solid var(--line);
 }
 
-.run-dock-bar .dock-action.active {
+.run-dock-bar .dock-action.active,
+.run-log-actions .run-configure.active {
 	color: var(--text);
 	border-color: var(--muted);
 }

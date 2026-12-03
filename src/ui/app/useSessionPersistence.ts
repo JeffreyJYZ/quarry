@@ -4,19 +4,11 @@ import {
 	readWindowSession,
 	revealWindow,
 	writeWindowSession,
-	type WindowSession,
 } from "@/lib/project/api";
-import type { Settings } from "@/lib/project/api";
-import type { ProjectInfo, RunConfiguration, RunFormEntry } from "@/lib/project/api";
-import type { FileBuffer } from "@/lib/project/buffer";
-import type { KeybindingMap } from "@/lib/keybindings/model";
 import type { SessionSnapshot } from "@/ui/app/sessionSettings";
-import type { DockTab } from "@/ui/tests/TestsDock";
-import { isDockTab } from "@/ui/tests/parts";
-import { restoreWindow } from "@/ui/app/sessionRestore";
 import { finishRestore } from "@/ui/app/finishRestore";
-import { parkRestoredTabs } from "@/ui/terminal/restoredTabs";
 import { readUserWide, writeUserWide } from "@/ui/app/sessionUserWide";
+import { restoreThisWindow, type SessionSetters } from "@/ui/app/restoreThisWindow";
 import { snapshotSignature } from "@/ui/app/sessionSignature";
 import { currentGeometry } from "@/ui/app/windowGeometry";
 import { windowSessionFrom } from "@/ui/app/windowSession";
@@ -26,28 +18,7 @@ export type { SessionSnapshot };
 /** A pause this long ends the burst of keystrokes that one write has to cover. */
 const SESSION_WRITE_DEBOUNCE_MS = 400;
 
-export type SessionSetters = {
-	onPreferences: (value: Settings["preferences"]) => void;
-	/** Rebindings restored from the file, or the documented chords when it held none. */
-	onKeybindings: (value: KeybindingMap) => void;
-	onRailCollapsed: (value: boolean) => void;
-	onGitOpen: (value: boolean) => void;
-	onTerminalOpen: (value: boolean) => void;
-	onDisasmOpen: (value: boolean) => void;
-	onPanelOpen: (value: boolean | null) => void;
-	onRecentRoots: (value: string[]) => void;
-	onRecentFiles: (value: string[]) => void;
-	onNewProjectParent: (value: string) => void;
-	onDockTab: (value: DockTab) => void;
-	/** Put back the editor split the entry recorded: whether it was open, and what it showed. */
-	onSplit: (open: boolean, path: string | null) => void;
-	onRunConfigurations: (value: RunConfiguration[]) => void;
-	onRunForms: (value: RunFormEntry[]) => void;
-	onProject: (value: ProjectInfo) => void;
-	onBuffers: (updater: (current: FileBuffer[]) => FileBuffer[]) => void;
-	onActivePath: (value: string | null) => void;
-	onNotice: (message: string) => void;
-};
+export type { SessionSetters };
 
 /**
  * Restores this window's session on launch and writes it back.
@@ -146,45 +117,6 @@ export function useSessionPersistence(options: {
 	}, []);
 
 	return { restoredRef, restoring, preserved };
-}
-
-/**
- * Apply one window's entry to the shell that is opening.
- *
- * A window with no entry has never recorded itself — a second window opened for the first time — so
- * it opens empty rather than adopting the first window's project, which would show work the user did
- * not open in this window.
- */
-async function restoreThisWindow(
-	session: WindowSession | null,
-	setters: SessionSetters,
-	isCancelled: () => boolean,
-): Promise<string | null> {
-	if (session === null) return null;
-	setters.onRailCollapsed(session.railCollapsed);
-	setters.onGitOpen(session.gitOpen);
-	setters.onTerminalOpen(session.terminalOpen);
-	setters.onDisasmOpen(session.disasmOpen);
-	setters.onSplit(session.splitOpen, session.splitPath);
-	setters.onPanelOpen(session.dockExpanded);
-	setters.onDockTab(isDockTab(session.dockTab) ? session.dockTab : "problems");
-	// The terminal panel mounts lazily, after this has finished, so its shape waits for it here. The
-	// tabs come back as fresh shells in their own directories: a process is never restored.
-	parkRestoredTabs(currentWindowLabel(), {
-		tabs: session.terminals,
-		active: session.activeTerminal,
-	});
-	const result = await restoreWindow(
-		session,
-		{
-			onProject: setters.onProject,
-			onBuffers: setters.onBuffers,
-			onActivePath: setters.onActivePath,
-		},
-		isCancelled,
-	);
-	for (const notice of result.notices) setters.onNotice(notice);
-	return result.failedRoot;
 }
 
 /**

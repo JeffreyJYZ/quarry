@@ -28,17 +28,30 @@ pub fn should_probe(info: &ProjectInfo) -> bool {
     }
 }
 
+/// Whether a run configuration names a program at all.
+///
+/// A named program owns discovery: the dock must ask it first and let its answer or timeout stand.
+/// CTest is only consulted for a project with no program to ask, so this gate also keeps a CTest note
+/// out of a gtest answer.
+pub fn has_program(info: &ProjectInfo) -> bool {
+    load_presets(info)
+        .map(|presets| presets.iter().any(named_program))
+        .unwrap_or(false)
+}
+
+fn named_program(preset: &LaunchPreset) -> bool {
+    preset
+        .program
+        .as_deref()
+        .is_some_and(|program| !program.trim().is_empty())
+}
+
 /// The program tests come from, an error naming the gap when the project configures none.
 pub fn program_for(info: &ProjectInfo) -> Result<GtestProgram, String> {
     let presets = load_presets(info)?;
     let candidates: Vec<&LaunchPreset> = presets
         .iter()
-        .filter(|preset| {
-            preset
-                .program
-                .as_deref()
-                .is_some_and(|program| !program.trim().is_empty())
-        })
+        .filter(|preset| named_program(preset))
         .collect();
     if candidates.is_empty() {
         return Err(no_program_message());

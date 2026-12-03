@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { stripPrefix } from "./notes-sentence";
 import {
 	composeNotes,
 	firstProseParagraph,
 	groupFor,
 	isVersionBump,
 	type NotesSources,
-	summaryIndex,
 	updateLine,
 } from "./notes";
 
@@ -24,22 +24,36 @@ function sources(
 	};
 }
 
-describe("grouping", () => {
-	test("a chore lands Under the hood and a version bump nowhere", () => {
+describe("section order", () => {
+	test("capabilities come before rough edges, internals after both", () => {
 		const notes = composeNotes(
 			"HEAD",
 			"0.1.0-alpha.105",
-			sources(
-				[
-					"feat(ui): initialize panel (#231)",
-					"chore: tidy the lockfile (#229)",
-					"chore: bump to 0.1.0-alpha.105 (#232)",
-				],
-				() => ({ title: "chore: tidy the lockfile", body: BODY }),
-			),
+			sources([
+				"fix(ui): centre the lint gutter markers (#279)",
+				"chore: tidy the lockfile (#229)",
+				"feat(ui): initialize panel (#231)",
+				"chore: bump to 0.1.0-alpha.105 (#232)",
+			]),
 		);
-		expect(notes).toContain("## Under the hood");
-		expect(notes).toContain("- tidy the lockfile (#229)");
+		const lines = notes.split("\n");
+		expect(lines[0]).toBe("## What you'll notice");
+		expect(notes).toContain(
+			"- Initialize panel. (#231)\n- Centre the lint gutter markers. (#279)",
+		);
+		expect(notes.indexOf("- Initialize panel. (#231)")).toBeLessThan(
+			notes.indexOf("- Centre the lint gutter markers. (#279)"),
+		);
+		expect(notes.indexOf("- Centre the lint gutter markers. (#279)")).toBeLessThan(
+			notes.indexOf("## Behind the scenes"),
+		);
+		expect(notes).toContain("## Behind the scenes\n\n- chore: tidy the lockfile (#229)");
+		expect(notes.indexOf("## Behind the scenes")).toBeLessThan(
+			notes.indexOf("## How to update"),
+		);
+		expect(notes).not.toContain("## Fixes");
+		expect(notes).not.toContain("## Features");
+		expect(notes).not.toContain("## Under the hood");
 		expect(notes).not.toContain("bump to 0.1.0-alpha.105");
 		expect(isVersionBump("chore(release): bump to 1.2.3 (#3)")).toBe(true);
 		expect(groupFor("docs: explain settings")).toBe("under");
@@ -53,57 +67,95 @@ describe("grouping", () => {
 	});
 });
 
-describe("pull request bodies", () => {
-	test("a PR body paragraph is indented under the PR title", () => {
+describe("plain sentences", () => {
+	test("a readable PR paragraph wins over the title", () => {
 		const notes = composeNotes(
 			"HEAD",
 			"1.0.0",
 			sources(["fix(term): ring around pane (#7)"], () => ({
 				title: "fix(term): one flat surface",
-				body: BODY,
+				body: "Now the pane is one flat surface.",
 			})),
 		);
-		expect(notes).toContain("- one flat surface (#7)");
+		expect(notes).toContain("- Now the pane is one flat surface. (#7)");
 		expect(notes).not.toContain("fix(term):");
-		expect(notes).toContain("  Now an Initialize panel offers four kinds.");
-		expect(notes).toContain("## Fixes");
-	});
-
-	test("the index names the displayed title, not the body prose", () => {
-		const notes = composeNotes(
-			"HEAD",
-			"1.0.0",
-			sources(["feat(ui): initialize panel (#231)"], () => ({
-				title: "feat(ui): initialize panel",
-				body: BODY,
-			})),
-		);
-		expect(notes.split("\n")[0]).toBe("One change: initialize panel.");
-		expect(notes).not.toContain("Changes since");
+		expect(notes).not.toContain("  Now an Initialize panel");
 		expect(firstProseParagraph("## Summary\n- a list\n\nNow the panel opens.\n")).toBe(
 			"Now the panel opens.",
 		);
 	});
+
+	test("a diagnostic lead-in falls back to a capitalized title", () => {
+		const notes = composeNotes(
+			"HEAD",
+			"1.0.0",
+			sources(["fix(build): app bundles again (#286)"], () => ({
+				title: "fix(build): move quarry-cli out of the app crate so the app bundles again",
+				body: "`alpha.114` could not be bundled:\n\nDetails follow.",
+			})),
+		);
+		expect(notes).toContain(
+			"- Move quarry-cli out of the app crate so the app bundles again. (#286)",
+		);
+		expect(notes).not.toContain("could not be bundled");
+	});
+
+	test("a paragraph about the old bug is not a release sentence", () => {
+		const notes = composeNotes(
+			"HEAD",
+			"1.0.0",
+			sources(["feat(tree): create a file or folder from a row (#255)"], () => ({
+				title: "feat(tree): create a file or folder from a row and from the project root",
+				body: "Right-clicking the explorer offered no way to create anything, and it offered the same four rows everywhere.",
+			})),
+		);
+		expect(notes).toContain(
+			"- Create a file or folder from a row and from the project root. (#255)",
+		);
+		expect(notes).not.toContain("offered no way");
+	});
+
+	test("prefix stripping covers scopes, bare types and bare prose", () => {
+		expect(stripPrefix("feat(ui): initialize panel")).toBe("initialize panel");
+		expect(stripPrefix("fix: flat pane")).toBe("flat pane");
+		expect(stripPrefix("chore(release): cut alpha")).toBe("cut alpha");
+		expect(stripPrefix("plain sentence with a colon: still whole")).toBe(
+			"plain sentence with a colon: still whole",
+		);
+		expect(stripPrefix("fix: (#9)")).toBe("fix:");
+	});
+
+	test("every first-section line starts with an uppercase letter", () => {
+		const notes = composeNotes(
+			"HEAD",
+			"1.0.0",
+			sources(["feat(ui): initialize panel (#231)", "fix: flat pane (#7)"]),
+		);
+		const visible = notes.split("## How to update")[0] ?? "";
+		for (const line of visible.split("\n")) {
+			if (!line.startsWith("- ")) continue;
+			expect(line[2]).toBe(line[2]?.toUpperCase());
+		}
+	});
 });
 
 describe("degradation", () => {
-	test("gh failure falls back to the subject list and says why", () => {
+	test("gh failure still yields plain sentences and raw internals", () => {
 		const thrown = sources(
-			["feat(ui): initialize panel (#231)", "chore: bump to 1.0.0 (#232)"],
+			["feat(ui): initialize panel (#231)", "chore: tidy the lockfile (#229)"],
 			() => {
 				throw new Error("gh: could not resolve host");
 			},
 		);
 		const notes = composeNotes("HEAD", "1.0.0", thrown);
-		expect(notes.split("\n")[0]).toBe(
-			"Summary unavailable: could not read the merged pull requests.",
-		);
-		expect(notes).toContain("- feat(ui): initialize panel (#231)");
-		expect(notes).not.toContain("## Features");
-		expect(notes).not.toContain("bump to 1.0.0");
+		expect(notes.split("\n")[0]).toBe("## What you'll notice");
+		expect(notes).toContain("- Initialize panel. (#231)");
+		expect(notes).toContain("## Behind the scenes\n\n- chore: tidy the lockfile (#229)");
+		expect(notes).not.toContain("Summary unavailable");
+		expect(notes).not.toContain("## Fixes");
 	});
 
-	test("a missing PR is a bare subject beside the enriched ones", () => {
+	test("a missing PR uses its stripped subject beside the enriched ones", () => {
 		const notes = composeNotes(
 			"HEAD",
 			"1.0.0",
@@ -111,49 +163,9 @@ describe("degradation", () => {
 				number === 1 ? { title: "feat(a): one", body: BODY } : null,
 			),
 		);
-		expect(notes).toContain("- feat(b): two (#2)");
+		expect(notes).toContain("- Two. (#2)");
+		expect(notes).not.toContain("feat(b):");
 		expect(notes).not.toContain("Summary unavailable");
-	});
-});
-
-describe("the summary index", () => {
-	test("One, Two and N changes all come from the displayed titles", () => {
-		expect(summaryIndex(["a"])).toBe("One change: a.");
-		expect(summaryIndex(["a", "b"])).toBe("Two changes: a; b.");
-		expect(summaryIndex(["a", "b", "c", "d"])).toBe("4 changes: a; b; c; d.");
-		const notes = composeNotes(
-			"HEAD",
-			"1.0.0",
-			sources(
-				[1, 2, 3, 4].map((number) => `feat(ui): change ${number} (#${number})`),
-				(number) => ({
-					title: `feat(ui): change ${number}`,
-					body: `Body prose for ${number}.\n\nSecond paragraph for ${number}.`,
-				}),
-			),
-		);
-		expect(notes.split("\n")[0]).toBe("4 changes: change 1; change 2; change 3; change 4.");
-	});
-
-	test("no summary sentence appears inside an entry paragraph", () => {
-		const notes = composeNotes(
-			"HEAD",
-			"1.0.0",
-			sources(["feat(a): alpha title (#1)", "feat(b): beta title (#2)"], (number) => ({
-				title: `feat(x): body ${number}`,
-				body: `Body prose for ${number}.`,
-			})),
-		);
-		const summary = notes.split("\n")[0] ?? "";
-		const paragraphs = notes
-			.split("\n")
-			.filter((line) => line.startsWith("  "))
-			.map((line) => line.trim());
-		expect(paragraphs.length).toBe(2);
-		for (const sentence of summary.split(/(?<=[.!?])\s+/)) {
-			for (const paragraph of paragraphs) expect(paragraph.includes(sentence)).toBe(false);
-		}
-		expect(paragraphs).not.toContain(summary);
 	});
 });
 

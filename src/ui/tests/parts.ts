@@ -36,7 +36,7 @@ export function runTabStatus(input: {
 
 export type TestGroup = {
 	binary: string;
-	/** `cargo` or `gtest`, shown as the group's suite label. */
+	/** `cargo`, `gtest` or `ctest`, shown as the group's suite label. */
 	suite: string;
 	tests: TestItem[];
 };

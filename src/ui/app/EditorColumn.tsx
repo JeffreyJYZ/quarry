@@ -112,7 +112,7 @@ export default function EditorColumn({ model }: { model: ShellModel }) {
 				recentRoots={workspace.recentRoots}
 				onOpenRecent={(root) => void workspace.openRoot(root)}
 				onOpenProject={() => void workspace.handleOpenProject()}
-				onInitialized={(info) => void workspace.activate(info, info.openedRoot)}
+				onInitialized={(info) => void workspace.activate(info)}
 				saving={workspace.saving}
 				confirmClose={workspace.confirmClose}
 				cursor={overlays.cursor}

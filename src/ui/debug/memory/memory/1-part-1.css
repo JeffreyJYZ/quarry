@@ -57,9 +57,10 @@
 	font-size: 11px;
 }
 
+/* The 29-character placeholder needs ~191px of glyphs plus 12px of padding at 11px mono. */
 .memory-input {
-	flex: 0 0 190px;
-	width: 190px;
+	flex: 0 0 212px;
+	width: 212px;
 }
 
 .memory-select {

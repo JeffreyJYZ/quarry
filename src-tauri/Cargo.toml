@@ -1,12 +1,17 @@
 [package]
 name = "quarry"
-version = "0.1.0-alpha.112"
+version = "0.1.0-alpha.114"
 description = "Rust and C/C++ IDE"
 authors = ["Yizhou Jiang"]
 edition = "2024"
 # The crate has more than one target (the app plus `examples/quarry-plan.rs`), so the bundler needs
 # to be told which one is the application it packages.
 default-run = "quarry"
+
+# The CLI is a separate crate: a second binary in this package makes Tauri's bundler expect it in
+# every target output, including the `universal-apple-darwin` pseudo-target cargo cannot build.
+[workspace]
+members = [".", "cli"]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -23,6 +28,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri-plugin-dialog = "2"

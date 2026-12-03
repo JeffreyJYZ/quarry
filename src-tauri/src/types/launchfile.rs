@@ -35,11 +35,12 @@ pub struct LaunchFile {
 #[serde(rename_all = "camelCase")]
 pub struct TestItem {
     /// Fully qualified test name: `protocol_pipe::tests::roundtrip` for Cargo, `MySuite.Case` for
-    /// GoogleTest.
+    /// GoogleTest, and the registered name for CTest.
     pub name: String,
-    /// Test binary the name belongs to: the cargo source path, or the gtest program.
+    /// Where the name came from: the cargo source path, the gtest program, or the CTest build dir.
     pub binary: String,
-    /// Which suite owns the name, `cargo` or `gtest`, so the dock can label the group.
+    /// Which suite owns the name, `cargo`, `gtest` or `ctest`; the dock labels the group and routes a
+    /// run by this field, never by the name's shape.
     pub suite: String,
 }
 

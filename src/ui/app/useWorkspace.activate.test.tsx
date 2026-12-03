@@ -54,7 +54,7 @@ describe("activating an already inspected project", () => {
 		// The info comes straight from init_project: activate takes it as an argument, so no
 		// open_project round trip is needed for an already inspected folder.
 		await act(async () => {
-			await api().activate(info, info.openedRoot);
+			await api().activate(info);
 		});
 
 		expect(api().project).toEqual(info);

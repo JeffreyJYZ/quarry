@@ -16,6 +16,9 @@ import {
 	loadStructureSymbols,
 	useStructureSymbols,
 } from "./useStructureSymbols";
+// The palette borrows the goto geometry (backdrop, panel, head, input, list, rows). Import it here:
+// this dialog is lazy, so waiting for Goto's own chunk leaves the first open completely unstyled.
+import "@/ui/goto/goto.css";
 import "./structure.css";
 
 export type StructurePaletteProps = {

@@ -19,6 +19,27 @@ import { join } from "node:path";
 const ROOT = join(import.meta.dir, "..");
 const TAURI = join(ROOT, "src-tauri");
 
+/**
+ * The cargo target every build shares, which is the main checkout's even from a worktree.
+ *
+ * A worktree with its own `target/` compiles the whole dependency tree a second time — three lanes
+ * doing that left 1.7 GiB free — and it is the only copy that is incremental. `--git-common-dir`
+ * answers `<main>/.git` from any worktree and from the main checkout alike, and a plain clone (CI)
+ * answers its own, so this is never worse than the default.
+ */
+function sharedTarget(): string {
+	const common = Bun.spawnSync(
+		["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+		{
+			cwd: ROOT,
+		},
+	);
+	const dir = common.success ? common.stdout.toString().trim() : "";
+	return join(dir === "" ? ROOT : dir.replace(/\/\.git$/, ""), "src-tauri", "target");
+}
+
+const CARGO_TARGET_DIR = process.env.CARGO_TARGET_DIR ?? sharedTarget();
+
 type Step = {
 	name: string;
 	command: string;
@@ -47,7 +68,12 @@ const FRONTEND: Step[] = [
 ];
 
 const RUST: Step[] = [
-	{ name: "cargo fmt --check", command: "cargo", args: ["fmt", "--check"], cwd: TAURI },
+	{
+		name: "cargo fmt --all --check",
+		command: "cargo",
+		args: ["fmt", "--all", "--check"],
+		cwd: TAURI,
+	},
 	/**
 	 * `cargo nextest` when it is installed, plain `cargo test` otherwise.
 	 *
@@ -56,12 +82,22 @@ const RUST: Step[] = [
 	 * fresh checkout and CI working without an extra install, and the step name says which ran.
 	 */
 	Bun.which("cargo-nextest") === null
-		? { name: "cargo test", command: "cargo", args: ["test"], cwd: TAURI }
-		: { name: "cargo nextest", command: "cargo", args: ["nextest", "run"], cwd: TAURI },
+		? {
+				name: "cargo test --workspace",
+				command: "cargo",
+				args: ["test", "--workspace"],
+				cwd: TAURI,
+			}
+		: {
+				name: "cargo nextest --workspace",
+				command: "cargo",
+				args: ["nextest", "run", "--workspace"],
+				cwd: TAURI,
+			},
 	{
-		name: "cargo clippy",
+		name: "cargo clippy --workspace",
 		command: "cargo",
-		args: ["clippy", "--all-targets", "--", "-D", "warnings"],
+		args: ["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"],
 		cwd: TAURI,
 	},
 ];
@@ -80,6 +116,7 @@ function run(step: Step): Promise<void> {
 				cwd: step.cwd ?? ROOT,
 				encoding: "utf8",
 				maxBuffer: 64 * 1024 * 1024,
+				env: { ...process.env, CARGO_TARGET_DIR },
 			},
 			(error, stdout, stderr) => {
 				const milliseconds = Math.round(performance.now() - started);

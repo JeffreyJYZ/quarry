@@ -15,8 +15,9 @@ pub fn list_tests(root: &str) -> Result<TestDiscovery, String> {
     crate::test_task::discover(root)
 }
 
-/// One case's report; `Suite.Case` is a gtest case and anything else is a Cargo test, exactly as
-/// the dock routes it.
+/// One case's report for a caller with no suite: `Suite.Case` is treated as gtest and anything else
+/// as Cargo. The dock itself carries `TestItem.suite`, which is the only reliable route now that a
+/// CTest case may have either shape.
 pub fn run_test(root: &str, name: &str) -> Result<TestReport, String> {
     crate::test_task::run_case(root, name)
 }

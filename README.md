@@ -222,7 +222,29 @@ bun run build         # type check + vite build
 bun run verify:bundle # check version agreement, .app, signature, launch smoke
 ```
 
-Rust tests run from the Tauri crate: `cd src-tauri && cargo test`. Rust checks run there too: `cd src-tauri && cargo check --all-targets` and `cd src-tauri && cargo clippy --all-targets -- -D warnings`.
+Rust tests run from the Tauri crate: `cd src-tauri && cargo test --workspace`. Rust checks run there too: `cd src-tauri && cargo check --workspace --all-targets` and `cd src-tauri && cargo clippy --workspace --all-targets -- -D warnings`.
+
+### `quarry` command
+
+The CLI is its own crate (`src-tauri/cli`) in the same Cargo workspace. Keeping it out of the app package leaves one binary for the macOS bundler. Build it and put it on `PATH` under the name `quarry`:
+
+```sh
+cargo build --release -p quarry-cli --manifest-path src-tauri/Cargo.toml
+ln -sf "$PWD/src-tauri/target/release/quarry-cli" ~/.local/bin/quarry
+```
+
+`quarry` starts or activates the app. `quarry path/to/file.cpp` opens the file in its project,
+`quarry path/to/folder` opens that folder as the project, and `quarry path/to/file.cpp:42` puts the
+caret on line 42. There are no flags. A path that does not exist is an error on stderr with a
+non-zero exit. If a window already shows the path's project, it takes the path; no second window is
+opened.
+
+The app registers `tauri-plugin-single-instance` as its first plugin. When it is running, the CLI
+writes the request straight to that plugin's instance socket, so no second process starts and no
+window is activated. With no instance listening, the CLI launches the app with the path in argv;
+the app reads it after its windows restore. Set `QUARRY_BIN` to an app binary (a debug build, for
+example) or `QUARRY_APP` to a `.app` bundle to bypass LaunchServices lookup; otherwise the CLI uses
+the app's bundle id and falls back to `/Applications/quarry.app`.
 
 The formatter for TypeScript, CSS and Markdown is `bun fmt` (Bun's built-in, configured by
 `bunfig.toml` `[fmt]`); Biome lints only; `bun run verify` is the commit gate.

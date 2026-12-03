@@ -109,6 +109,10 @@
 	border-bottom: 1px solid var(--line);
 }
 
+.todo-file-name {
+	color: var(--text);
+}
+
 .todo-file.active .todo-file-name {
 	color: var(--accent);
 }
@@ -121,10 +125,6 @@
 	background: var(--bg);
 	font-family: var(--mono);
 	font-size: 10.5px;
-}
-
-.todo-file-name {
-	color: var(--text);
 }
 
 .todo-file-dir {
