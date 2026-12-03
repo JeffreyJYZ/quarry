@@ -8,6 +8,7 @@
  * subjects git already gave us, so a release that publishes is worth more than no release at all.
  */
 
+import { assertAnchor } from "./notes-anchor";
 import { byScope, isReleaseMeta } from "./notes-order";
 import { plainSentence } from "./notes-sentence";
 
@@ -98,6 +99,7 @@ export function updateLine(version: string): string {
  */
 export function composeNotes(commit: string, version: string, sources: NotesSources): string {
 	const previous = sources.previousTag(commit);
+	assertAnchor(previous, version);
 	const subjects = sources.subjects(commit, previous);
 	const entries = subjects.map(entryFrom).filter((entry) => entry.group !== null);
 	if (entries.length === 0) return `No user-visible changes since ${previous}.`;
