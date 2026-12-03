@@ -191,9 +191,7 @@ pub fn run() {
             pty::pty_resize,
             pty::pty_close
         ])
-        .on_menu_event(|app, event| {
-            menu::on_menu_event(app, event);
-        })
+        .on_menu_event(menu::on_menu_event)
         .setup(|app| boot::install(app))
         .build(tauri::generate_context!())
         .expect("error while building the application")
