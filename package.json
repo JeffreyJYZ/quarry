@@ -1,7 +1,7 @@
 {
 	"name": "quarry",
 	"private": true,
-	"version": "0.1.0-alpha.114",
+	"version": "0.1.0-alpha.115",
 	"type": "module",
 	"scripts": {
 		"dev": "vite",
