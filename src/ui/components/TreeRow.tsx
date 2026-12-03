@@ -1,6 +1,9 @@
+import { useState } from "react";
 import type { ProblemCount } from "@/lib/problems/tree";
 import type { FileEntry, GitStatusEntry } from "@/lib/project/api";
+import { hasTreeDrag } from "@/lib/tree/drag";
 import { rowDomId } from "@/lib/tree/keys";
+import type { TreeDragHandlers } from "./FileTreeTypes";
 import { FolderIcon, indent } from "./FileTreeIcons";
 import FileTypeIcon from "./FileTypeIcon";
 import ProblemBadge from "./ProblemBadge";
@@ -21,6 +24,7 @@ export type TreeRowProps = {
 	onOpenFile: (entry: FileEntry) => void;
 	onMenu: (entry: FileEntry, x: number, y: number) => void;
 	onFocus: () => void;
+	drag: TreeDragHandlers;
 };
 
 export function badgeFor(status: GitStatusEntry["status"] | undefined) {
@@ -67,7 +71,10 @@ export function TreeRow({
 	onOpenFile,
 	onMenu,
 	onFocus,
+	drag,
 }: TreeRowProps) {
+	const [dropHover, setDropHover] = useState(false);
+
 	/** Right click and the keyboard's menu key both open the row's menu at the row's edge. */
 	const openMenuFromKeyboard = (event: React.KeyboardEvent<HTMLButtonElement>) => {
 		if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
@@ -76,7 +83,7 @@ export function TreeRow({
 		onMenu(entry, box.left + 12, box.bottom - 4);
 	};
 
-	const className = entry.isDir
+	const base = entry.isDir
 		? isOpen
 			? "tree-row dir expanded"
 			: "tree-row dir"
@@ -85,6 +92,7 @@ export function TreeRow({
 			: entry.path === highlightedPath
 				? "tree-row file revealed"
 				: "tree-row file";
+	const className = dropHover && entry.isDir ? `${base} drop-target` : base;
 
 	return (
 		<div className="tree-row-wrap" role="none">
@@ -100,6 +108,21 @@ export function TreeRow({
 				style={indent(depth)}
 				title={entry.path}
 				aria-expanded={entry.isDir ? isOpen : undefined}
+				draggable
+				onDragStart={(event) => drag.onStart(event, entry)}
+				onDragOver={(event) => {
+					if (hasTreeDrag(event.dataTransfer) && entry.isDir) setDropHover(true);
+					drag.onOver(event, entry);
+				}}
+				onDragLeave={(event) => {
+					if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+					setDropHover(false);
+					drag.onLeave(event);
+				}}
+				onDrop={(event) => {
+					setDropHover(false);
+					drag.onDrop(event, entry);
+				}}
 				onClick={() => (entry.isDir ? onToggle(entry.path) : onOpenFile(entry))}
 				onFocus={onFocus}
 				onContextMenu={(event) => {

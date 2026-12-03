@@ -41,6 +41,7 @@ export default function FileTree(props: FileTreeProps) {
 		confirmDelete,
 		setEditing,
 		setDeleteConfirm,
+		drag,
 	} = useFileTree(props);
 
 	const { root, activePath } = props;
@@ -173,6 +174,7 @@ export default function FileTree(props: FileTreeProps) {
 				onCancelDelete={() => setDeleteConfirm(null)}
 				changes={changeMap}
 				problems={problems}
+				drag={drag}
 			/>
 			{menu === null ? null : (
 				<TreeContextMenu

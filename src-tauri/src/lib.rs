@@ -183,6 +183,7 @@ pub fn run() {
             files::create_file,
             files::create_dir,
             files::rename_path,
+            files::move_path,
             files::delete_path,
             processes::list_processes,
             pty::pty_open,
@@ -190,9 +191,7 @@ pub fn run() {
             pty::pty_resize,
             pty::pty_close
         ])
-        .on_menu_event(|app, event| {
-            menu::on_menu_event(app, event);
-        })
+        .on_menu_event(menu::on_menu_event)
         .setup(|app| boot::install(app))
         .build(tauri::generate_context!())
         .expect("error while building the application")

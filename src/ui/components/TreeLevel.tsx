@@ -1,6 +1,6 @@
 import type { FileEntry, GitStatusEntry } from "@/lib/project/api";
 import { rowProblems, type TreeProblems } from "@/lib/problems/tree";
-import type { DirState, EditState } from "./FileTreeTypes";
+import type { DirState, EditState, TreeDragHandlers } from "./FileTreeTypes";
 import { indent } from "./FileTreeIcons";
 import { CreateInputRow } from "./TreeCreateInput";
 import TreeLevelNote from "./TreeLevelNote";
@@ -30,6 +30,7 @@ export type TreeLevelProps = {
 	changes: Record<string, GitStatusEntry["status"]>;
 	/** The counts this level draws, derived once by the tree and passed down. */
 	problems: TreeProblems;
+	drag: TreeDragHandlers;
 };
 
 export function TreeLevel({
@@ -54,6 +55,7 @@ export function TreeLevel({
 	onCancelDelete,
 	changes,
 	problems,
+	drag,
 }: TreeLevelProps) {
 	const state = dirs[path];
 	const creatingHere = editing !== null && "parent" in editing && editing.parent === path;
@@ -141,6 +143,7 @@ export function TreeLevel({
 								onOpenFile={onOpenFile}
 								onMenu={onMenu}
 								onFocus={() => onRowFocus(entry.path)}
+								drag={drag}
 							/>
 						)}
 						{isOpen ? (
@@ -166,6 +169,7 @@ export function TreeLevel({
 								onCancelDelete={onCancelDelete}
 								changes={changes}
 								problems={problems}
+								drag={drag}
 							/>
 						) : null}
 					</li>

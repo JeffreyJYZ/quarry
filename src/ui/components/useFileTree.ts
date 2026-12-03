@@ -5,6 +5,7 @@ import { describeError } from "@/lib/project/errors";
 import { revealPath } from "@/lib/project/reveal";
 import { type TreeMenuRow, type TreeMenuTarget, targetDir } from "./treeMenu";
 import { planToggle } from "@/lib/tree/toggle";
+import { useTreeDrag } from "./useTreeDrag";
 import { useTreeMutations } from "./useTreeMutations";
 import { useWatchRefresh } from "./useWatchRefresh";
 import type { DirState, EditState, FileTreeProps } from "./FileTreeTypes";
@@ -119,8 +120,17 @@ export function useFileTree({
 		setEditing,
 		setDeleteConfirm,
 		commitEdit,
+		moveEntry,
 		confirmDelete,
 	} = useTreeMutations({ root, refreshDir, openFile, onFileRenamed, onFileDeleted, onNotice });
+
+	const drag = useTreeDrag({
+		moveEntry,
+		expanded,
+		toggle,
+		revealMoved: setCreatedPath,
+		onNotice,
+	});
 
 	/** Opens the create field in `dir`, expanding it first so the field has a row to sit on. */
 	const startCreate = useCallback(
@@ -184,5 +194,6 @@ export function useFileTree({
 		confirmDelete,
 		setEditing,
 		setDeleteConfirm,
+		drag,
 	};
 }

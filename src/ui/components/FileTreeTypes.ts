@@ -1,3 +1,4 @@
+import type { DragEvent } from "react";
 import type { FileEntry } from "@/lib/project/api";
 import type { GitStatusEntry } from "@/lib/project/api";
 import type { TreeProblems } from "@/lib/problems/tree";
@@ -12,6 +13,14 @@ export type EditState =
 	| { kind: "create-file"; parent: string }
 	| { kind: "create-dir"; parent: string }
 	| { kind: "rename"; target: string };
+
+/** Row drag and drop, owned by the tree hook and forwarded through every level. */
+export type TreeDragHandlers = {
+	onStart: (event: DragEvent<HTMLElement>, entry: FileEntry) => void;
+	onOver: (event: DragEvent<HTMLElement>, entry: FileEntry) => void;
+	onLeave: (event: DragEvent<HTMLElement>) => void;
+	onDrop: (event: DragEvent<HTMLElement>, entry: FileEntry) => void;
+};
 
 export type FileTreeProps = {
 	root: string;

@@ -15,6 +15,9 @@ pub use max_files::*;
 mod rename_path;
 pub use rename_path::*;
 
+mod move_path;
+pub use move_path::*;
+
 mod tests_items;
 pub use tests_items::*;
 

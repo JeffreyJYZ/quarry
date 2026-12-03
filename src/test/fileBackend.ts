@@ -17,6 +17,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { isUnder } from "@/lib/project/paths";
 
 export type Entry = { name: string; path: string; isDir: boolean };
 
@@ -83,6 +84,17 @@ export const fileBackend = {
 			const target = join(oldPath.slice(0, oldPath.lastIndexOf("/")), name);
 			if (exists(target)) throw `already exists: ${target}`;
 			renameSync(oldPath, target);
+			return target;
+		}
+		if (command === "move_path") {
+			const source = String(args?.source);
+			const targetDir = String(args?.targetDir);
+			if (isUnder(source, targetDir)) {
+				throw new Error("cannot move a folder into itself or its descendant");
+			}
+			const target = join(targetDir, source.slice(source.lastIndexOf("/") + 1));
+			if (exists(target)) throw `already exists: ${target}`;
+			renameSync(source, target);
 			return target;
 		}
 		if (command === "delete_path") {
