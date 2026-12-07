@@ -44,6 +44,31 @@ export function createProcessSources(run: Runner): NotesSources {
 				body: typeof parsed.body === "string" ? parsed.body : "",
 			};
 		},
+		/**
+		 * Whether this tag is the newest published release.
+		 *
+		 * A deleted release leaves a numeric gap with nothing published in it, so the anchor check
+		 * must accept it. A clone missing tags still resolves an older anchor, which is not the
+		 * newest published release, and that stays refused.
+		 */
+		isLatestRelease(tag: string): boolean {
+			try {
+				const raw = run("gh", [
+					"release",
+					"list",
+					"--repo",
+					REPO,
+					"--limit",
+					"1",
+					"--json",
+					"tagName",
+				]);
+				const parsed = JSON.parse(raw) as Array<{ tagName?: string }>;
+				return parsed[0]?.tagName === tag;
+			} catch {
+				return false;
+			}
+		},
 	};
 }
 
