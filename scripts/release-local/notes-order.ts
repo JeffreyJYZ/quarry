@@ -24,8 +24,9 @@ import { stripPrefix } from "./notes-sentence";
  */
 const META_PHRASES: readonly string[] = [
 	"notes",
+	"note anchor",
 	"changelog",
-	"release notes",
+	"release note",
 	"version bump",
 	"bump",
 	"release tooling",

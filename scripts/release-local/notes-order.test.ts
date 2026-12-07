@@ -19,6 +19,7 @@ describe("release meta", () => {
 			"feat(release): lead notes with what users notice (#287)",
 			"docs: changelog for alpha (#1)",
 			"docs: release notes for alpha (#2)",
+			"fix(release): refuse a stale release note anchor (#291)",
 			"chore: version bump to alpha (#3)",
 			"chore: bump to alpha (#4)",
 			"build: release tooling cleanup (#5)",
