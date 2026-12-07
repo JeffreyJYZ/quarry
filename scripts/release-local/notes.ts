@@ -9,7 +9,7 @@
  */
 
 import { assertAnchor } from "./notes-anchor";
-import { byScope, isReleaseMeta } from "./notes-order";
+import { byScope, isUserVisible } from "./notes-order";
 import { plainSentence } from "./notes-sentence";
 
 export interface PullRequest {
@@ -65,7 +65,7 @@ export function entryFrom(subject: string): Entry {
 	return {
 		subject,
 		number: prNumber(subject),
-		group: group === null ? null : isReleaseMeta(subject) ? "under" : group,
+		group: group === null ? null : isUserVisible(subject) ? group : "under",
 	};
 }
 

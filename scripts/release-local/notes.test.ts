@@ -57,7 +57,7 @@ describe("section order", () => {
 		expect(notes).not.toContain("bump to 0.1.0-alpha.105");
 		expect(isVersionBump("chore(release): bump to 1.2.3 (#3)")).toBe(true);
 		expect(groupFor("docs: explain settings")).toBe("under");
-		expect(groupFor("fix(term): flat pane (#7)")).toBe("fixes");
+		expect(groupFor("fix(terminal): flat pane (#7)")).toBe("fixes");
 	});
 
 	test("an empty range says so", () => {
@@ -72,13 +72,13 @@ describe("plain sentences", () => {
 		const notes = composeNotes(
 			"HEAD",
 			"1.0.0",
-			sources(["fix(term): ring around pane (#7)"], () => ({
-				title: "fix(term): one flat surface",
+			sources(["fix(terminal): ring around pane (#7)"], () => ({
+				title: "fix(terminal): one flat surface",
 				body: "Now the pane is one flat surface.",
 			})),
 		);
 		expect(notes).toContain("- Now the pane is one flat surface. (#7)");
-		expect(notes).not.toContain("fix(term):");
+		expect(notes).not.toContain("fix(terminal):");
 		expect(notes).not.toContain("  Now an Initialize panel");
 		expect(firstProseParagraph("## Summary\n- a list\n\nNow the panel opens.\n")).toBe(
 			"Now the panel opens.",
@@ -157,12 +157,12 @@ describe("degradation", () => {
 		const notes = composeNotes(
 			"HEAD",
 			"1.0.0",
-			sources(["feat(a): one (#1)", "feat(b): two (#2)"], (number) =>
-				number === 1 ? { title: "feat(a): one", body: BODY } : null,
+			sources(["feat(editor): one (#1)", "feat(explorer): two (#2)"], (number) =>
+				number === 1 ? { title: "feat(editor): one", body: BODY } : null,
 			),
 		);
 		expect(notes).toContain("- Two. (#2)");
-		expect(notes).not.toContain("feat(b):");
+		expect(notes).not.toContain("feat(explorer):");
 		expect(notes).not.toContain("Summary unavailable");
 	});
 });
