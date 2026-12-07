@@ -30,6 +30,21 @@ describe("release notes anchor", () => {
 		expect(calls.some((call) => call[1] === "log")).toBe(false);
 	});
 
+	test("a gap left by a deleted release composes when the anchor is the newest published release", () => {
+		const calls: string[][] = [];
+		const run: Runner = (command: string, args: string[]): string => {
+			calls.push([command, ...args]);
+			if (command === "git" && args[0] === "tag") return "";
+			if (command === "git" && args[0] === "describe") return "quarry-alpha115\n";
+			if (command === "git" && args[0] === "log") return "fix(editor): keep the tint (#296)";
+			if (command === "gh" && args[0] === "release") return '[{"tagName":"quarry-alpha115"}]';
+			if (command === "gh") return '{"title":"","body":""}';
+			throw new Error(`unexpected ${command} ${args.join(" ")}`);
+		};
+		const notes = composeNotes("HEAD", "0.1.0-alpha.117", createProcessSources(run));
+		expect(notes).toContain("Keep the tint. (#296)");
+	});
+
 	test("the immediate predecessor covers exactly the commits after it", () => {
 		const calls: string[][] = [];
 		const subjects = [

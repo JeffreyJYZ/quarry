@@ -22,6 +22,8 @@ export interface NotesSources {
 	previousTag(commit: string): string;
 	subjects(commit: string, previous: string): string[];
 	pullRequest(number: number): PullRequest | null;
+	/** True when the anchor is the newest published release, which allows a gap left by a deletion. */
+	isLatestRelease?: (tag: string) => boolean;
 }
 
 export type Group = "fixes" | "features" | "under";
@@ -99,7 +101,7 @@ export function updateLine(version: string): string {
  */
 export function composeNotes(commit: string, version: string, sources: NotesSources): string {
 	const previous = sources.previousTag(commit);
-	assertAnchor(previous, version);
+	assertAnchor(previous, version, sources.isLatestRelease?.(previous) ?? false);
 	const subjects = sources.subjects(commit, previous);
 	const entries = subjects.map(entryFrom).filter((entry) => entry.group !== null);
 	if (entries.length === 0) return `No user-visible changes since ${previous}.`;
