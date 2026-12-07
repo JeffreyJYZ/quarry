@@ -1,6 +1,6 @@
 [package]
 name = "quarry-cli"
-version = "0.1.0-alpha.115"
+version = "0.1.0-alpha.116"
 description = "Command-line launcher for quarry"
 authors = ["Yizhou Jiang"]
 edition = "2024"
