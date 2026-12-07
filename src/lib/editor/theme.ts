@@ -2,7 +2,6 @@ import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { editorMetrics, palette } from "@/lib/consts/editor";
 import { bookmarkStyles, breakpointStyles, foldStyles, lintStyles } from "@/lib/editor/themeStyles";
-import { selectedLineGutterClass } from "@/lib/editor/selectionGutter";
 import { stopLineStyles } from "@/lib/editor/stopLineStyles";
 import { themeVar, type ThemeToken } from "@/lib/themes/model";
 
@@ -63,11 +62,6 @@ export const quarryTheme: Extension = EditorView.theme(
 		".cm-activeLineGutter": {
 			backgroundColor: hue("activeLine"),
 			color: "var(--text)",
-		},
-		// A selected line's number takes the text selection's lighter tint; the active line above
-		// keeps its own darker treatment when a line is both.
-		[`.${selectedLineGutterClass}:not(.cm-activeLineGutter)`]: {
-			backgroundColor: hue("selection"),
 		},
 		".cm-lineNumbers .cm-gutterElement": {
 			padding: editorMetrics.gutterPad,
