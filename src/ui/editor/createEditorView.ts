@@ -27,6 +27,7 @@ import { inlayHintsField } from "@/lib/editor/inlayHints";
 import { languageForPath } from "@/lib/editor/languages";
 import { occurrencesField } from "@/lib/editor/occurrences";
 import { searchDecorations, searchField } from "@/lib/editor/search";
+import { selectionGutter } from "@/lib/editor/selectionGutter";
 import { quarryTheme } from "@/lib/editor/theme";
 import { quarryHighlightStyle } from "@/lib/editor/themeSyntax";
 import { semanticTokens } from "@/lib/editor/semanticTokens";
@@ -78,6 +79,7 @@ export function createEditorView(options: {
 		lineNumbers(),
 		lintGutter(),
 		highlightActiveLineGutter(),
+		selectionGutter,
 		highlightActiveLine(),
 		drawSelection(),
 		history(),
