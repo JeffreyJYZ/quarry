@@ -10,7 +10,10 @@
 
 import { assertAnchor } from "./notes-anchor";
 import { byScope, isUserVisible } from "./notes-order";
+import { prNumber, withoutReverted } from "./notes-revert";
 import { plainSentence } from "./notes-sentence";
+
+export { prNumber };
 
 export interface PullRequest {
 	title: string;
@@ -56,11 +59,6 @@ export function groupFor(subject: string): Group | null {
 	return "features";
 }
 
-export function prNumber(subject: string): number | null {
-	const match = /\(#(\d+)\)\s*$/.exec(subject);
-	return match === null ? null : Number(match[1]);
-}
-
 export function entryFrom(subject: string): Entry {
 	const group = groupFor(subject);
 	// A change about the notes or the release still earns its raw subject, but never the first section.
@@ -102,7 +100,7 @@ export function updateLine(version: string): string {
 export function composeNotes(commit: string, version: string, sources: NotesSources): string {
 	const previous = sources.previousTag(commit);
 	assertAnchor(previous, version, sources.isLatestRelease?.(previous) ?? false);
-	const subjects = sources.subjects(commit, previous);
+	const subjects = withoutReverted(sources.subjects(commit, previous));
 	const entries = subjects.map(entryFrom).filter((entry) => entry.group !== null);
 	if (entries.length === 0) return `No user-visible changes since ${previous}.`;
 
