@@ -11,13 +11,13 @@ import { type Compartment, EditorState, type Extension } from "@codemirror/state
 import {
 	EditorView,
 	drawSelection,
-	highlightActiveLine,
 	highlightActiveLineGutter,
 	keymap,
 	lineNumbers,
 } from "@codemirror/view";
 import { closeBrackets } from "@codemirror/autocomplete";
 import { history } from "@codemirror/commands";
+import { activeLine } from "@/lib/editor/activeLine";
 import { blameField } from "@/lib/editor/blame";
 import { bookmarkGutter } from "@/lib/bookmarks/gutter";
 import { breakpointGutter } from "@/lib/editor/breakpoints";
@@ -78,7 +78,7 @@ export function createEditorView(options: {
 		lineNumbers(),
 		lintGutter(),
 		highlightActiveLineGutter(),
-		highlightActiveLine(),
+		activeLine,
 		drawSelection(),
 		history(),
 		bracketMatching(),
