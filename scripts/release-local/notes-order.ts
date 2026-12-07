@@ -17,28 +17,51 @@
 import { stripPrefix } from "./notes-sentence";
 
 /**
- * Phrases that make a subject release meta rather than a user-visible change. `notes` also covers
- * "release notes"; `bump` covers "version bump". The last three name the CLI crate and bundling —
- * the `fix:` that used to lead with "move quarry-cli out of the app crate so the app bundles again"
- * is release tooling, not a feature.
+ * Scopes a reader can feel. Everything else is machinery: a scope outside this list names the build,
+ * the release, the docs, the tests or the tooling, and no wording inside the subject can make that a
+ * feature. A subject with no scope is a plain human feat or fix and stays visible, which is the one
+ * case a phrase list kept getting wrong.
  */
-const META_PHRASES: readonly string[] = [
-	"notes",
-	"note anchor",
-	"changelog",
-	"release note",
-	"version bump",
-	"bump",
-	"release tooling",
-	"quarry-cli",
-	"crate",
-	"bundl",
-];
+const VISIBLE_SCOPES: ReadonlySet<string> = new Set([
+	"editor",
+	"explorer",
+	"search",
+	"symbols",
+	"diagnostics",
+	"debugger",
+	"terminal",
+	"panel",
+	"dock",
+	"window",
+	"windows",
+	"session",
+	"settings",
+	"shortcuts",
+	"ui",
+	"files",
+	"tree",
+	"projects",
+	"outline",
+	"problems",
+	"keybindings",
+]);
 
-/** Match on the stripped subject, case-insensitively, so the prefix cannot hide a meta phrase. */
-export function isReleaseMeta(subject: string): boolean {
-	const text = stripPrefix(subject).toLowerCase();
-	return META_PHRASES.some((phrase) => text.includes(phrase));
+const VISIBLE_TYPES: ReadonlySet<string> = new Set(["feat", "fix", "hotfix", "perf"]);
+
+/**
+ * Whether a reader of the release notes can feel this change.
+ *
+ * Decided by the commit's own scope, never by words in its subject: the phrase list this replaces
+ * missed `release note` singular after matching `release notes`, and shipped a note fix as a feature.
+ * A scope is a declaration the author makes once, so there is nothing left to guess.
+ */
+export function isUserVisible(subject: string): boolean {
+	const match = /^([a-z]+)(?:\(([^)]*)\))?:/i.exec(subject);
+	if (match === null) return false;
+	const type = match[1].toLowerCase();
+	const scope = match[2]?.toLowerCase() ?? "";
+	if (!VISIBLE_TYPES.has(type)) return false;
+	return scope === "" || VISIBLE_SCOPES.has(scope);
 }
 
 /** One row per scope, most-felt first. The reason is why a reader would notice it. */

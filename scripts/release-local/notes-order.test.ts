@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { composeNotes, type NotesSources } from "./notes";
-import { byScope, isReleaseMeta, scopeFor, SCOPE_ORDER } from "./notes-order";
+import { byScope, isUserVisible, scopeFor, SCOPE_ORDER } from "./notes-order";
 
 function sources(
 	subjects: string[],
@@ -14,22 +14,25 @@ function sources(
 }
 
 describe("release meta", () => {
-	test("phrases about notes and releases match the stripped subject", () => {
+	test("a scope decides it, not the wording", () => {
 		for (const subject of [
 			"feat(release): lead notes with what users notice (#287)",
-			"docs: changelog for alpha (#1)",
-			"docs: release notes for alpha (#2)",
 			"fix(release): refuse a stale release note anchor (#291)",
-			"chore: version bump to alpha (#3)",
-			"chore: bump to alpha (#4)",
+			"fix(cli): move quarry-cli into its own crate (#286)",
+			"docs: changelog for alpha (#1)",
 			"build: release tooling cleanup (#5)",
-			"fix: move quarry-cli into its own crate (#286)",
+			"chore: version bump to alpha (#3)",
+			"test(outline): assert the empty message through its constant (#266)",
 		]) {
-			expect(isReleaseMeta(subject)).toBe(true);
+			expect(isUserVisible(subject)).toBe(false);
 		}
-		expect(isReleaseMeta("fix(editor): centre lint gutter markers on the line (#279)")).toBe(
-			false,
-		);
+		for (const subject of [
+			"fix(editor): centre lint gutter markers on the line (#279)",
+			"feat(explorer): drag a file onto a folder to move it (#288)",
+			"feat: a quarry command that opens a file or a folder (#282)",
+		]) {
+			expect(isUserVisible(subject)).toBe(true);
+		}
 	});
 
 	test("an excluded change stays unedited behind the scenes", () => {
@@ -40,7 +43,7 @@ describe("release meta", () => {
 				[
 					"feat(explorer): drag a file onto a folder to move it (#288)",
 					"feat(release): lead notes with what users notice (#287)",
-					"fix: move quarry-cli into its own crate (#286)",
+					"fix(cli): move quarry-cli into its own crate (#286)",
 				],
 				(number) =>
 					number === 286
@@ -56,7 +59,7 @@ describe("release meta", () => {
 		expect(visible).not.toContain("notes");
 		expect(visible).not.toContain("quarry-cli");
 		expect(notes).toContain("- feat(release): lead notes with what users notice (#287)");
-		expect(notes).toContain("- fix: move quarry-cli into its own crate (#286)");
+		expect(notes).toContain("- fix(cli): move quarry-cli into its own crate (#286)");
 	});
 });
 
