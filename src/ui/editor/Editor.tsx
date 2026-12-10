@@ -108,7 +108,7 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
 		codeMenuOpenRef,
 		setCodeMenuOpen,
 		apply: applyCodeAction,
-	} = useCodeActionMenu({ onApplyEdits: onApplyEditsRef, rootRef, onNotice: onNoticeRef });
+	} = useCodeActionMenu({ onApplyEdits: onApplyEditsRef, pathRef, onNotice: onNoticeRef });
 	const sig = useSignatureHelp({ viewRef, rootRef, pathRef });
 	const { hideSig, runSig, scheduleSig } = sig;
 	const inlay = useInlayHints({ viewRef, rootRef, pathRef });
