@@ -3079,7 +3079,7 @@ dependencies = [
 
 [[package]]
 name = "quarry"
-version = "0.1.0-alpha.117"
+version = "0.1.0-alpha.118"
 dependencies = [
  "encoding_rs",
  "grep-matcher",
@@ -3107,7 +3107,7 @@ dependencies = [
 
 [[package]]
 name = "quarry-cli"
-version = "0.1.0-alpha.117"
+version = "0.1.0-alpha.118"
 dependencies = [
  "quarry",
 ]
